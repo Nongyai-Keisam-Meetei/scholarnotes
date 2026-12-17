@@ -1,0 +1,78 @@
+import { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import { CheckCircle2, Circle } from 'lucide-react';
+import { playFeedbackSound } from '@/lib/feedback-sound';
+
+interface AttendanceButtonProps {
+  attended: boolean;
+  onToggle: () => void;
+}
+
+/** "Mark attended" button with a pop, a ripple and a soft sound when tapped. */
+export function AttendanceButton({ attended, onToggle }: AttendanceButtonProps) {
+  // Only animate after a tap, never for sessions already marked when the page opens.
+  const [celebrate, setCelebrate] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    []
+  );
+
+  const handleClick = () => {
+    const next = !attended;
+    playFeedbackSound(next ? 'on' : 'off');
+    onToggle();
+    if (timerRef.current) clearTimeout(timerRef.current);
+    setCelebrate(next);
+    if (next) timerRef.current = setTimeout(() => setCelebrate(false), 700);
+  };
+
+  return (
+    <motion.button
+      type="button"
+      onClick={handleClick}
+      aria-pressed={attended}
+      whileTap={{ scale: 0.93 }}
+      animate={celebrate ? { scale: [1, 1.08, 1] } : { scale: 1 }}
+      transition={{ duration: 0.35, ease: [0.2, 0, 0, 1] }}
+      className={`relative inline-flex items-center justify-center gap-1.5 w-[8.5rem] px-2 py-1.5 rounded-sm border border-light-outline-variant text-label-md shrink-0 whitespace-nowrap transition-colors duration-150 ${
+        attended
+          ? 'bg-light-secondary-container text-light-secondary font-mono'
+          : 'bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low font-label'
+      }`}
+    >
+      {celebrate && (
+        <motion.span
+          aria-hidden="true"
+          data-testid="attendance-ripple"
+          className="absolute inset-0 rounded-sm border-2 border-light-secondary pointer-events-none"
+          initial={{ opacity: 0.6, scale: 1 }}
+          animate={{ opacity: 0, scale: 1.35 }}
+          transition={{ duration: 0.6, ease: 'easeOut' }}
+        />
+      )}
+      {attended ? (
+        <>
+          <motion.span
+            key="on"
+            className="inline-flex"
+            initial={celebrate ? { scale: 0, rotate: -60 } : false}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 18 }}
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+          </motion.span>
+          <span>Attended</span>
+        </>
+      ) : (
+        <>
+          <Circle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Mark attended</span>
+        </>
+      )}
+    </motion.button>
+  );
+}

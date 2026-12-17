@@ -1,0 +1,39 @@
+import type { CalendarEvent } from './scholar-data';
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Local calendar date as YYYY-MM-DD. (toISOString is UTC, which is yesterday until 05:30 in India.) */
+export function dateKey(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function parseKey(key: string): Date {
+  const [y = 1970, m = 1, d = 1] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+export function formatDayTitle(key: string): string {
+  return parseKey(key).toLocaleDateString('en-IN', {
+    weekday: 'long', day: 'numeric', month: 'short', year: 'numeric',
+  });
+}
+
+export function formatShortDate(key: string): string {
+  return parseKey(key).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
+/** Events saved by the old version only have a day number in December 2026. */
+export function eventDate(ev: Pick<CalendarEvent, 'date' | 'day'>): string {
+  return ev.date ?? `2026-12-${pad(ev.day ?? 1)}`;
+}
+
+/** Cells for a Sunday-first month grid, padded to whole weeks. `month` is 0-based. */
+export function monthGrid(year: number, month: number) {
+  const lead = new Date(year, month, 1).getDay();
+  const days = new Date(year, month + 1, 0).getDate();
+  const cells = Math.ceil((lead + days) / 7) * 7;
+  return Array.from({ length: cells }, (_, i) => {
+    const d = new Date(year, month, i - lead + 1);
+    return { key: dateKey(d), day: d.getDate(), inMonth: d.getMonth() === month };
+  });
+}

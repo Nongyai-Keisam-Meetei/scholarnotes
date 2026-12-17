@@ -1,0 +1,763 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import { Link } from '@tanstack/react-router';
+import { useSearch } from '@tanstack/react-router';
+import {
+  Download,
+  ExternalLink,
+  FilePenLine,
+  FileUp,
+  Search,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import { AppShell } from './AppShell';
+import { useScholar } from './ScholarProvider';
+import { SubjectIcon } from './SubjectIcon';
+import { getSharedFile } from '@/lib/drive-client';
+import { canOpenInBrowser } from '@/lib/drive-files';
+import { UploadMaterialModal } from './UploadMaterialModal';
+import {
+  ResourceItem,
+  SubjectCode,
+  triggerFileDownload,
+} from '@/lib/scholar-data';
+import {
+  DATE_FILTER_OPTIONS,
+  FILE_TYPE_OPTIONS,
+  filterResources,
+  type CategoryFilter,
+  type DateFilter,
+  type FileTypeFilter,
+  type SubjectFilter,
+} from '@/lib/library-filters';
+
+const filterSelectClass =
+  'w-full min-w-0 px-3 py-2 rounded border border-light-outline-variant bg-light-surface text-body-md text-light-on-surface focus:border-light-secondary focus:outline-none';
+
+export function SubjectNotesView() {
+  const search = useSearch({ from: '/_authenticated/subject-notes' });
+  const {
+    subjects,
+    resources,
+    deleteResource,
+    canDelete,
+    getSubjectFileCount,
+    openSearch,
+    showToast,
+  } = useScholar();
+
+  const paramSubject = search.subject ?? null;
+  const validParamSubject =
+    paramSubject && subjects.some((s) => s.code === paramSubject)
+      ? (paramSubject as SubjectCode)
+      : null;
+
+  const [prevParam, setPrevParam] = useState<string | null>(paramSubject);
+  const [activeSubject, setActiveSubject] = useState<SubjectFilter>(
+    validParamSubject || 'MA1102'
+  );
+  const [activeCategory, setActiveCategory] = useState<CategoryFilter>('all');
+  const [dateFilter, setDateFilter] = useState<DateFilter>('any');
+  const [fileTypeFilter, setFileTypeFilter] = useState<FileTypeFilter>('all');
+  const [query, setQuery] = useState('');
+  const [selectedId, setSelectedId] = useState<string>('res-ma-1');
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<ResourceItem | null>(null);
+  // The note that was just uploaded: it animates into the list and stays highlighted briefly.
+  const [freshId, setFreshId] = useState<string | null>(null);
+  const previewRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!freshId) return;
+    const id = setTimeout(() => setFreshId(null), 2400);
+    return () => clearTimeout(id);
+  }, [freshId]);
+
+  const selectItem = (id: string) => {
+    setSelectedId(id);
+    // On phones the preview sits below the list, so bring it into view.
+    if (window.matchMedia('(max-width: 1023px)').matches) {
+      previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  if (paramSubject !== prevParam) {
+    setPrevParam(paramSubject);
+    if (validParamSubject) {
+      setActiveSubject(validParamSubject);
+      setActiveCategory('all');
+    }
+  }
+
+  const filteredResources = useMemo(
+    () =>
+      filterResources(
+        resources,
+        {
+          subject: activeSubject,
+          category: activeCategory,
+          date: dateFilter,
+          fileType: fileTypeFilter,
+          query,
+        },
+        Date.now()
+      ),
+    [resources, activeSubject, activeCategory, dateFilter, fileTypeFilter, query]
+  );
+
+  const inSubject = (item: ResourceItem) =>
+    activeSubject === 'all' || item.subject === activeSubject;
+
+  const previewItem = useMemo(() => {
+    const exact = resources.find((r) => r.id === selectedId);
+    if (exact && inSubject(exact)) return exact;
+    return filteredResources[0] || resources.find(inSubject) || null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resources, selectedId, activeSubject, filteredResources]);
+
+  const filtersActive =
+    activeSubject === 'all' ||
+    activeCategory !== 'all' ||
+    dateFilter !== 'any' ||
+    fileTypeFilter !== 'all' ||
+    query.trim() !== '';
+
+  const clearFilters = () => {
+    setActiveCategory('all');
+    setDateFilter('any');
+    setFileTypeFilter('all');
+    setQuery('');
+  };
+
+  const categoryTabs: { key: CategoryFilter; label: string }[] = [
+    { key: 'all', label: 'All' },
+    { key: 'notes', label: 'Class Notes' },
+    { key: 'slides', label: 'Lecture Slides' },
+    { key: 'books', label: 'Reference Books' },
+    { key: 'misc', label: 'Miscellaneous' },
+  ];
+
+  const badgeStyle = (tone: ResourceItem['badgeTone']) => {
+    switch (tone) {
+      case 'secondary':
+        return 'bg-light-secondary-container text-light-on-secondary-container';
+      case 'slides':
+        return 'bg-light-surface-container text-light-tertiary';
+      case 'youtube':
+        return 'bg-light-error-container text-light-on-error-container';
+      case 'website':
+        return 'bg-icy-blue text-light-on-tertiary-container';
+      default:
+        return 'bg-light-surface-container text-light-on-surface-variant';
+    }
+  };
+
+  const handleFile = (item: ResourceItem, mode: 'open' | 'download') => {
+    showToast(mode === 'open' ? `Opening ${item.fileName}...` : `Downloading ${item.fileName}...`);
+    getSharedFile(item, mode).catch((error) => {
+      console.error(error);
+      showToast("Couldn't get that file. It may have been deleted.");
+    });
+  };
+
+  const handleDownload = (item: ResourceItem) => {
+    if (item.driveFileId) return handleFile(item, 'download');
+    const parts = [
+      item.title,
+      item.previewMeta,
+      '',
+      item.previewBody,
+      item.formula ? `\nFormula:\n${item.formula}` : '',
+      item.codeSnippet
+        ? `\nCode (${item.codeLanguage || 'Python'}):\n${item.codeSnippet}`
+        : '',
+      item.externalUrl ? `\nReference URL: ${item.externalUrl}` : '',
+      "\nExported from Scholar Notes (Fall '26)",
+    ];
+    triggerFileDownload(item.fileName, parts.filter(Boolean).join('\n'));
+    showToast(`Downloading ${item.fileName}...`);
+  };
+
+  const confirmDelete = () => {
+    if (!pendingDelete) return;
+    deleteResource(pendingDelete.id);
+    setPendingDelete(null);
+  };
+
+  return (
+    <AppShell activeNav="subject-notes">
+      {/* Page Header & Unified Search */}
+      <header className="flex flex-col gap-4 border-b border-light-outline-variant pb-6">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+          <div className="flex flex-col gap-1 min-w-0">
+            <p className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
+              Open Cohort Repository · Anyone Can Upload
+            </p>
+            <h1 className="font-headline text-headline-lg text-light-on-surface">
+              Subject Notes &amp; PDF Library
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              to="/study-guide"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-100 whitespace-nowrap"
+            >
+              <Sparkles
+                className="w-[18px] h-[18px] text-light-secondary"
+                aria-hidden="true"
+              />
+              <span className="font-label text-label-lg">Study guide</span>
+            </Link>
+            <Link
+              to="/note-editor"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-100 whitespace-nowrap"
+            >
+              <FilePenLine
+                className="w-[18px] h-[18px] text-light-secondary"
+                aria-hidden="true"
+              />
+              <span className="font-label text-label-lg">Write note</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setUploadOpen(true)}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-secondary text-light-on-secondary hover:opacity-90 transition-opacity duration-100 whitespace-nowrap"
+            >
+              <FileUp className="w-[18px] h-[18px]" aria-hidden="true" />
+              <span className="font-label text-label-lg">Upload material</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Unified Search Bar (Ctrl + K) */}
+        <button
+          type="button"
+          onClick={openSearch}
+          aria-label="Search everything (Ctrl + K)"
+          className="hidden lg:flex w-full max-w-xl min-w-0 items-center justify-between gap-3 px-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-secondary text-left transition-colors duration-100 group"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Search
+              className="w-[18px] h-[18px] text-light-secondary shrink-0"
+              aria-hidden="true"
+            />
+            <span className="font-body text-body-md text-light-on-surface-variant truncate">
+              Search notes, subjects, notices, calendar...
+            </span>
+          </div>
+          <kbd className="hidden sm:inline-flex shrink-0 items-center gap-1 px-2 py-0.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant font-mono text-label-sm text-light-on-surface-variant group-hover:text-light-secondary whitespace-nowrap">
+            Ctrl + K
+          </kbd>
+        </button>
+      </header>
+
+      {/* Subject picker: a swipeable strip on phones, wrapping chips on larger screens */}
+      <section aria-label="Subjects" className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-headline text-title-md text-light-on-surface">
+            Subjects
+          </h2>
+          <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums">
+            {subjects.length} courses
+          </span>
+        </div>
+        <div className="flex gap-2 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap sm:overflow-visible">
+          <button
+            type="button"
+            aria-pressed={activeSubject === 'all'}
+            onClick={() => setActiveSubject('all')}
+            className={`shrink-0 px-3 py-2 rounded border flex items-center transition-colors duration-100 ${
+              activeSubject === 'all'
+                ? 'bg-light-secondary-container border-light-secondary'
+                : 'bg-light-surface-container-lowest border-light-outline-variant hover:bg-light-surface-container-low'
+            }`}
+          >
+            <span className="font-title text-title-md text-light-on-surface whitespace-nowrap">
+              All subjects
+            </span>
+          </button>
+          {subjects.map((sub) => {
+            const isActive = sub.code === activeSubject;
+            return (
+              <button
+                key={sub.code}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => {
+                  setActiveSubject(sub.code);
+                  setActiveCategory('all');
+                  setQuery('');
+                }}
+                className={`shrink-0 text-left pl-2 pr-3 py-2 rounded border flex items-center gap-2.5 transition-colors duration-100 ${
+                  isActive
+                    ? 'bg-light-secondary-container border-light-secondary'
+                    : 'bg-light-surface-container-lowest border-light-outline-variant hover:bg-light-surface-container-low'
+                }`}
+              >
+                <span
+                  className={`w-8 h-8 rounded flex items-center justify-center shrink-0 ${
+                    isActive
+                      ? 'bg-light-secondary text-light-on-secondary'
+                      : 'bg-pale-sky/80 text-light-on-secondary-container'
+                  }`}
+                >
+                  <SubjectIcon name={sub.icon} className="w-[18px] h-[18px]" />
+                </span>
+                <span className="flex flex-col min-w-0">
+                  <span
+                    className={`font-mono text-label-sm ${
+                      isActive
+                        ? 'text-light-secondary'
+                        : 'text-light-on-surface-variant'
+                    }`}
+                  >
+                    {sub.code} · {getSubjectFileCount(sub.code)} files
+                  </span>
+                  <span className="font-title text-title-md text-light-on-surface whitespace-nowrap">
+                    {sub.name}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Materials list and document preview */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Pane 2: Subject Materials List */}
+        <section
+          aria-label="Subject materials"
+          className="lg:col-span-7 flex flex-col gap-4 min-w-0"
+        >
+          {/* Search + Tabs */}
+          <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-4 flex flex-col gap-4 shrink-0">
+            <div className="relative">
+              <Search
+                className="w-[18px] h-[18px] text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search class notes, slides, or reference PDFs..."
+                className="w-full pl-9 pr-3 py-2 rounded border border-light-outline-variant bg-light-surface text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-secondary focus:outline-none"
+              />
+            </div>
+
+            <div
+              role="tablist"
+              aria-label="Material category"
+              className="flex flex-wrap items-center gap-2"
+            >
+              {categoryTabs.map((tab) => {
+                const selected = activeCategory === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    role="tab"
+                    type="button"
+                    aria-selected={selected}
+                    onClick={() => setActiveCategory(tab.key)}
+                    className={`px-3 py-1.5 rounded border whitespace-nowrap transition-colors duration-100 ${
+                      selected
+                        ? 'border-light-secondary bg-light-secondary-container text-light-secondary'
+                        : 'border-light-outline-variant text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low'
+                    }`}
+                  >
+                    <span className="font-label text-label-md">
+                      {tab.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Filters: subject, date and file type */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label className="flex flex-col gap-1 min-w-0">
+                <span className="font-label text-label-md text-light-on-surface-variant">
+                  Subject
+                </span>
+                <select
+                  value={activeSubject}
+                  onChange={(e) =>
+                    setActiveSubject(e.target.value as SubjectFilter)
+                  }
+                  className={filterSelectClass}
+                >
+                  <option value="all">All subjects</option>
+                  {subjects.map((sub) => (
+                    <option key={sub.code} value={sub.code}>
+                      {sub.code} · {sub.shortName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 min-w-0">
+                <span className="font-label text-label-md text-light-on-surface-variant">
+                  Date
+                </span>
+                <select
+                  value={dateFilter}
+                  onChange={(e) => setDateFilter(e.target.value as DateFilter)}
+                  className={filterSelectClass}
+                >
+                  {DATE_FILTER_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 min-w-0">
+                <span className="font-label text-label-md text-light-on-surface-variant">
+                  File type
+                </span>
+                <select
+                  value={fileTypeFilter}
+                  onChange={(e) =>
+                    setFileTypeFilter(e.target.value as FileTypeFilter)
+                  }
+                  className={filterSelectClass}
+                >
+                  {FILE_TYPE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span
+                role="status"
+                className="font-mono text-label-sm text-light-on-surface-variant tabular-nums"
+              >
+                {filteredResources.length}{' '}
+                {filteredResources.length === 1 ? 'file' : 'files'} found
+              </span>
+              {filtersActive && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="font-label text-label-md text-light-secondary hover:underline"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Resource Cards */}
+          {filteredResources.length > 0 ? (
+            <div className="flex flex-col gap-3">
+              {filteredResources.map((item) => {
+                const isSelected = previewItem?.id === item.id;
+                const isMisc = item.category === 'misc';
+                return (
+                  <motion.article
+                    key={item.id}
+                    data-fresh={item.id === freshId ? 'true' : undefined}
+                    initial={
+                      item.id === freshId
+                        ? { opacity: 0, y: -16, scale: 0.97 }
+                        : false
+                    }
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+                    className={`bg-light-surface-container-lowest border rounded p-4 sm:p-5 flex flex-col gap-4 transition-[border-color,box-shadow] duration-500 ${
+                      item.id === freshId
+                        ? 'border-light-secondary ring-3 ring-light-secondary/25'
+                        : isSelected
+                          ? 'border-light-secondary'
+                          : 'border-light-outline-variant'
+                    }`}
+                  >
+                    <header className="flex items-start justify-between gap-3 min-w-0">
+                      <div className="flex flex-col gap-1 min-w-0 flex-1">
+                        <h3 className="font-title text-title-md text-light-on-surface line-clamp-2 leading-snug">
+                          {item.title}
+                        </h3>
+                        <p className="font-mono text-body-sm text-light-on-surface-variant truncate">
+                          {item.meta}
+                        </p>
+                      </div>
+                      <span
+                        className={`font-mono text-label-sm px-2 py-0.5 rounded-sm shrink-0 whitespace-nowrap ${badgeStyle(
+                          item.badgeTone
+                        )}`}
+                      >
+                        {item.badgeLabel}
+                      </span>
+                    </header>
+                    <footer className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-3 border-t border-light-outline-variant">
+                      <span className="font-mono text-label-sm text-light-on-surface-variant truncate">
+                        {item.updatedLabel}
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => selectItem(item.id)}
+                          className={`px-3 py-1 rounded text-label-md font-label whitespace-nowrap transition-colors ${
+                            isSelected && !isMisc
+                              ? 'bg-light-secondary text-light-on-secondary'
+                              : 'border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low'
+                          }`}
+                        >
+                          {isMisc ? 'Preview' : 'View'}
+                        </button>
+                        {item.driveFileId ? (
+                          <>
+                            {canOpenInBrowser(item.fileName) && (
+                              <button
+                                type="button"
+                                onClick={() => handleFile(item, 'open')}
+                                className="px-3 py-1 rounded border border-light-outline-variant text-label-md font-label text-light-on-surface hover:bg-light-surface-container-low whitespace-nowrap transition-colors"
+                              >
+                                Open
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleFile(item, 'download')}
+                              className="px-3 py-1 rounded border border-light-outline-variant text-label-md font-label text-light-on-surface hover:bg-light-surface-container-low whitespace-nowrap transition-colors"
+                            >
+                              Download
+                            </button>
+                          </>
+                        ) : isMisc ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              showToast(
+                                item.badgeTone === 'youtube'
+                                  ? `Opening ${item.title} playlist...`
+                                  : `Opening ${item.externalUrl || 'study website'}...`
+                              )
+                            }
+                            className={`px-3 py-1 rounded text-label-md font-label whitespace-nowrap transition-colors ${
+                              item.badgeTone === 'youtube'
+                                ? 'bg-light-secondary text-light-on-secondary hover:opacity-90'
+                                : 'border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low'
+                            }`}
+                          >
+                            {item.badgeTone === 'youtube'
+                              ? 'Watch'
+                              : 'Open link'}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleDownload(item)}
+                            className="px-3 py-1 rounded border border-light-outline-variant text-label-md font-label text-light-on-surface hover:bg-light-surface-container-low whitespace-nowrap transition-colors"
+                          >
+                            Download
+                          </button>
+                        )}
+                        {canDelete(item) && (
+                          <button
+                            type="button"
+                            onClick={() => setPendingDelete(item)}
+                            aria-label={`Delete ${item.title}`}
+                            className="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant text-light-error hover:bg-light-error-container transition-colors duration-100 shrink-0"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    </footer>
+                  </motion.article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-8 text-center flex flex-col items-center justify-center gap-3">
+              <p className="font-title text-title-md text-light-on-surface">
+                No matching files in{' '}
+                {activeSubject === 'all' ? 'the library' : activeSubject}
+              </p>
+              <p className="font-body text-body-sm text-light-on-surface-variant">
+                Try changing the filters or upload a new document to share with
+                your cohort.
+              </p>
+              <button
+                type="button"
+                onClick={() => setUploadOpen(true)}
+                className="px-4 py-2 rounded bg-light-secondary text-light-on-secondary font-label text-label-md hover:opacity-90"
+              >
+                Upload material
+              </button>
+            </div>
+          )}
+        </section>
+
+        {/* Pane 3: Inline Document Previewer */}
+        <section
+          aria-label="Document preview"
+          ref={previewRef}
+          className="lg:col-span-5 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto scrollbar-thin scroll-mt-20 min-w-0 bg-light-surface-container-lowest border border-light-outline-variant rounded p-5 flex flex-col gap-4"
+        >
+          {previewItem ? (
+            <>
+              <div className="flex items-start justify-between gap-3 border-b border-light-outline-variant pb-4 shrink-0">
+                <div className="flex flex-col gap-1 min-w-0">
+                  <span className="font-mono text-label-sm text-light-secondary">
+                    Document Preview
+                  </span>
+                  <h2 className="font-headline text-title-lg text-light-on-surface line-clamp-2">
+                    {previewItem.title}
+                  </h2>
+                  <p className="font-mono text-label-sm text-light-on-surface-variant truncate">
+                    {previewItem.previewMeta}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto scrollbar-thin min-h-44 bg-light-surface-container-low border border-light-outline-variant rounded p-4 sm:p-5 flex flex-col gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-light-outline-variant pb-2 shrink-0">
+                  <span className="font-mono text-label-sm text-light-on-surface-variant whitespace-nowrap">
+                    {previewItem.pageLabel || 'Page 1 of 6'}
+                  </span>
+                  <span className="font-mono text-label-sm text-light-on-surface-variant whitespace-nowrap">
+                    Public Cohort View
+                  </span>
+                </div>
+                <p className="font-body text-body-md text-light-on-surface leading-relaxed">
+                  {previewItem.previewBody}
+                </p>
+                {previewItem.formula && (
+                  <div className="shrink-0 bg-light-surface-container-lowest border border-light-outline-variant rounded p-3 font-mono text-label-sm text-light-on-surface-variant overflow-x-auto">
+                    {previewItem.formula}
+                  </div>
+                )}
+                {previewItem.codeSnippet && (
+                  <pre className="shrink-0 bg-light-inverse-surface text-light-inverse-on-surface rounded p-3 font-mono text-label-sm overflow-x-auto whitespace-pre-wrap">
+                    {previewItem.codeSnippet}
+                  </pre>
+                )}
+                {previewItem.hasFullPdf && (
+                  <div className="mt-auto pt-2">
+                    <Link
+                      to="/pdf-viewer"
+                      className="inline-flex items-center gap-1.5 font-label text-label-md text-light-secondary hover:underline"
+                    >
+                      <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                      <span>Open interactive 6-page PDF viewer</span>
+                    </Link>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2 pt-2 shrink-0">
+                <Link
+                  to="/study-guide"
+                  search={{ note: previewItem.id }}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-100 whitespace-nowrap"
+                >
+                  <Sparkles className="w-4 h-4 text-light-secondary" aria-hidden="true" />
+                  <span className="font-label text-label-lg">
+                    Create study guide
+                  </span>
+                </Link>
+                {previewItem.hasFullPdf && (
+                  <Link
+                    to="/pdf-viewer"
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-100 whitespace-nowrap"
+                  >
+                    <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                    <span className="font-label text-label-lg">
+                      Open Full Viewer
+                    </span>
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleDownload(previewItem)}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-secondary text-light-on-secondary hover:opacity-90 transition-opacity duration-100 whitespace-nowrap"
+                >
+                  <Download className="w-[18px] h-[18px]" aria-hidden="true" />
+                  <span className="font-label text-label-lg">Download PDF</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="py-10 flex items-center justify-center text-center font-body text-body-md text-light-on-surface-variant">
+              Select a document from the list to preview its contents.
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Upload File Modal */}
+      <UploadMaterialModal
+        open={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        defaultSubject={activeSubject === 'all' ? 'MA1102' : activeSubject}
+        heading="Upload file to subject"
+        onUploaded={(sub, newId) => {
+          setActiveSubject(sub);
+          setActiveCategory('all');
+          setQuery('');
+          setSelectedId(newId);
+          setFreshId(newId);
+        }}
+      />
+
+      {/* Delete Confirmation Modal */}
+      {pendingDelete && (
+        <div
+          className="fixed inset-0 z-50 bg-light-inverse-surface/50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPendingDelete(null);
+          }}
+        >
+          <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded w-full max-w-md p-6 flex flex-col gap-5 shadow-lg">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded bg-light-error-container text-light-on-error-container flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="flex flex-col gap-1">
+                <h2
+                  id="delete-modal-title"
+                  className="font-headline text-title-lg text-light-on-surface"
+                >
+                  Delete file?
+                </h2>
+                <p className="font-body text-body-md text-light-on-surface-variant">
+                  Are you sure you want to delete{' '}
+                  <span className="font-medium text-light-on-surface">
+                    {pendingDelete.title}
+                  </span>
+                  ? Everyone in the subject will lose access to it.
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-3 pt-2 border-t border-light-outline-variant">
+              <button
+                type="button"
+                onClick={() => setPendingDelete(null)}
+                className="px-4 py-2 rounded border border-light-outline-variant text-label-lg font-label text-light-on-surface hover:bg-light-surface-container-low"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDelete}
+                className="px-4 py-2 rounded bg-light-error text-light-on-error text-label-lg font-label hover:opacity-90"
+              >
+                Delete file
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </AppShell>
+  );
+}

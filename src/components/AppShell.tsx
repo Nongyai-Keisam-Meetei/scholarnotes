@@ -1,0 +1,447 @@
+import { Logo } from './Logo';
+import { dateKey, eventDate, formatShortDate } from '@/lib/dates';
+import { Link } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
+import { motion } from 'motion/react';
+import {
+  Calendar,
+  ChevronRight,
+  ClipboardCheck,
+  FolderOpen,
+  LayoutDashboard,
+  LogOut,
+  Megaphone,
+  Search,
+  UserRound,
+} from 'lucide-react';
+import { useEffect } from 'react';
+import { useScholar } from './ScholarProvider';
+import { SubjectIcon } from './SubjectIcon';
+import { UnifiedSearchModal } from './UnifiedSearchModal';
+
+export type ActiveNav =
+  | 'dashboard'
+  | 'subject-notes'
+  | 'notice-board'
+  | 'calendar'
+  | 'profile';
+
+/** The bottom-menu tab shown last, so the highlight can slide from it when the screen changes. */
+let lastMobileTabIndex: number | null = null;
+
+interface AppShellProps {
+  activeNav: ActiveNav;
+  children: React.ReactNode;
+  showSidebarWidgets?: boolean;
+  onAttendanceClick?: () => void;
+}
+
+export function AppShell({
+  activeNav,
+  children,
+  showSidebarWidgets = true,
+  onAttendanceClick,
+}: AppShellProps) {
+  const navigate = useNavigate();
+  const {
+    subjects,
+    getSubjectFileCount,
+    signOut,
+    displayName,
+    initials,
+    userEmail,
+    openSearch,
+  } = useScholar();
+
+  const pinnedSubjects = subjects.filter((s) => s.pinned);
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate({ to: '/auth', replace: true });
+  };
+
+  const navItems: {
+    key: Exclude<ActiveNav, 'profile'>;
+    label: string;
+    href: '/' | '/subject-notes' | '/notice-board' | '/calendar';
+    icon: React.ReactNode;
+  }[] = [
+    {
+      key: 'dashboard',
+      label: 'Dashboard',
+      href: '/',
+      icon: <LayoutDashboard className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />,
+    },
+    {
+      key: 'subject-notes',
+      label: 'Subject Notes',
+      href: '/subject-notes',
+      icon: <FolderOpen className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />,
+    },
+    {
+      key: 'notice-board',
+      label: 'Notice Board',
+      href: '/notice-board',
+      icon: <Megaphone className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />,
+    },
+    {
+      key: 'calendar',
+      label: 'Calendar',
+      href: '/calendar',
+      icon: <Calendar className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />,
+    },
+  ];
+
+  const mobileLabels: Record<Exclude<ActiveNav, 'profile'>, string> = {
+    dashboard: 'Home',
+    'subject-notes': 'Notes',
+    'notice-board': 'Notices',
+    calendar: 'Calendar',
+  };
+  const mobileTabs: {
+    key: ActiveNav;
+    label: string;
+    href: '/' | '/subject-notes' | '/notice-board' | '/calendar' | '/profile';
+    icon: React.ReactNode;
+  }[] = [
+    ...navItems.map((item) => ({
+      key: item.key,
+      label: mobileLabels[item.key],
+      href: item.href,
+      icon: item.icon,
+    })),
+    {
+      key: 'profile',
+      label: 'Profile',
+      href: '/profile',
+      icon: <UserRound className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />,
+    },
+  ];
+
+  const activeTabIndex = Math.max(
+    0,
+    mobileTabs.findIndex((tab) => tab.key === activeNav)
+  );
+  const previousTabIndex = lastMobileTabIndex ?? activeTabIndex;
+  useEffect(() => {
+    lastMobileTabIndex = activeTabIndex;
+  }, [activeTabIndex]);
+
+  return (
+    <div className="min-h-screen flex flex-col lg:flex-row bg-light-surface text-light-on-surface">
+      {/* Phone / tablet top bar */}
+      <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between gap-3 px-4 py-3 bg-light-surface-container-low border-b border-light-outline-variant">
+        <Link to="/" className="flex items-center gap-2.5 min-w-0">
+          <Logo className="w-8 h-8" />
+          <span className="font-headline text-title-md text-light-on-surface truncate">
+            Scholar Notes
+          </span>
+        </Link>
+        <div className="flex items-center gap-2 shrink-0">
+          {/* On small screens the page search bar is hidden; this icon opens the same search. */}
+          <button
+            type="button"
+            onClick={openSearch}
+            aria-label="Search everything"
+            title="Search"
+            className="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-secondary shrink-0"
+          >
+            <Search className="w-4 h-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            aria-label="Sign out"
+            title="Sign out"
+            className="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant shrink-0"
+          >
+            <LogOut className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+
+      {/* Persistent Side Navigation (desktop) */}
+      <aside className="hidden lg:flex w-60 shrink-0 min-h-screen bg-light-surface-container-low border-r border-light-outline-variant flex-col justify-between p-5 gap-6">
+        <div className="flex flex-col gap-6">
+          {/* Brand Mark */}
+          <Link to="/" className="flex items-center gap-3 group">
+            <Logo className="w-9 h-9" />
+            <div className="min-w-0">
+              <div className="font-headline text-title-md text-light-on-surface leading-tight">
+                Scholar Notes
+              </div>
+              <div className="font-mono text-label-sm text-light-on-surface-variant">
+                Fall &apos;26 · Term 3
+              </div>
+            </div>
+          </Link>
+
+          {/* Primary Navigation */}
+          <nav
+            aria-label="Primary"
+            className="flex flex-col gap-1"
+          >
+            {navItems.map((item) => {
+              const isActive = activeNav === item.key;
+              return (
+                <Link
+                  key={item.key}
+                  to={item.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded transition-colors duration-100 whitespace-nowrap shrink-0 ${
+                    isActive
+                      ? 'bg-light-secondary text-light-on-secondary'
+                      : 'text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface'
+                  }`}
+                >
+                  {item.icon}
+                  <span className="font-label text-label-lg whitespace-nowrap">
+                    {item.label}
+                  </span>
+                </Link>
+              );
+            })}
+
+            {onAttendanceClick ? (
+              <button
+                type="button"
+                onClick={onAttendanceClick}
+                className="flex items-center gap-3 px-3 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-100 whitespace-nowrap shrink-0 text-left"
+              >
+                <ClipboardCheck
+                  className="w-[18px] h-[18px] shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="font-label text-label-lg whitespace-nowrap">
+                  Attendance
+                </span>
+              </button>
+            ) : (
+              <Link
+                to="/" hash="analytics-section"
+                className="flex items-center gap-3 px-3 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-100 whitespace-nowrap shrink-0"
+              >
+                <ClipboardCheck
+                  className="w-[18px] h-[18px] shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="font-label text-label-lg whitespace-nowrap">
+                  Attendance
+                </span>
+              </Link>
+            )}
+          </nav>
+
+          {showSidebarWidgets && (
+            <>
+              {/* Pinned Subjects */}
+              <div className="hidden lg:flex flex-col gap-2 pt-4 border-t border-light-outline-variant">
+                <div className="flex items-center justify-between px-1">
+                  <span className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
+                    Pinned subjects
+                  </span>
+                  <Link
+                    to="/subject-notes"
+                    className="font-label text-label-sm text-light-secondary hover:underline"
+                  >
+                    All
+                  </Link>
+                </div>
+                <div className="flex flex-col gap-1">
+                  {pinnedSubjects.map((sub) => (
+                    <Link
+                      key={sub.code}
+                      to="/subject-notes" search={{ subject: sub.code }}
+                      className="flex items-center justify-between px-2.5 py-1.5 rounded hover:bg-light-surface-container transition-colors"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <SubjectIcon
+                          name={sub.icon}
+                          className="w-4 h-4 text-light-secondary shrink-0"
+                        />
+                        <span className="font-label text-label-md text-light-on-surface truncate">
+                          {sub.sidebarLabel}
+                        </span>
+                      </div>
+                      <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums">
+                        {getSubjectFileCount(sub.code)}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+
+              {/* Upcoming Deadlines Widget */}
+              <div className="hidden lg:flex flex-col gap-2.5 bg-light-surface-container-lowest border border-light-outline-variant rounded p-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
+                    Due soon
+                  </span>
+                  <Link
+                    to="/calendar"
+                    className="font-label text-label-sm text-light-secondary hover:underline"
+                  >
+                    Calendar
+                  </Link>
+                </div>
+                <DueSoon />
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Profile Block at Side Nav */}
+        <div className="pt-4 border-t border-light-outline-variant flex flex-col gap-3">
+          {activeNav === 'profile' ? (
+            <Link
+              to="/profile"
+              aria-current="page"
+              className="flex items-center justify-between gap-2 p-2 rounded bg-light-secondary-container text-light-on-secondary-container"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                aria-hidden="true"
+                className="w-9 h-9 text-label-md font-label rounded-full flex items-center justify-center bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant shrink-0"
+              >
+                {initials}
+              </span>
+                <div className="min-w-0">
+                  <div className="font-title text-title-md truncate">
+                    {displayName}
+                  </div>
+                  <div className="font-mono text-label-sm text-light-on-surface-variant truncate">
+                    Profile &amp; Auth
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+            </Link>
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <Link
+                to="/profile"
+                className="flex items-center gap-3 min-w-0 hover:opacity-80 transition-opacity"
+              >
+                <span
+                aria-hidden="true"
+                className="w-9 h-9 text-label-md font-label rounded-full flex items-center justify-center bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant shrink-0"
+              >
+                {initials}
+              </span>
+                <div className="min-w-0">
+                  <div className="font-title text-title-md text-light-on-surface truncate">
+                    {displayName}
+                  </div>
+                  <div className="font-mono text-label-sm text-light-on-surface-variant truncate">
+                    {userEmail}
+                  </div>
+                </div>
+              </Link>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                aria-label="Sign out"
+                title="Sign out"
+                className="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container transition-colors duration-100 shrink-0"
+              >
+                <LogOut className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </div>
+      </aside>
+
+      {/* Main Content Area with subtle route transition */}
+      <motion.main
+        initial={{ opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}
+        className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-28 sm:pb-28 lg:pb-24 flex flex-col gap-6"
+      >
+        {children}
+      </motion.main>
+
+      {/* Phone / tablet bottom tab bar */}
+      <nav
+        aria-label="Primary"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-light-surface-container-lowest/95 backdrop-blur-sm border-t border-light-outline-variant pb-[env(safe-area-inset-bottom)]"
+      >
+        <ul className="relative grid grid-cols-5">
+          <motion.li
+            aria-hidden="true"
+            data-testid="tab-highlight"
+            className="absolute top-2 left-0 w-1/5 h-7 flex justify-center pointer-events-none"
+            initial={{ x: `${previousTabIndex * 100}%` }}
+            animate={{ x: `${activeTabIndex * 100}%` }}
+            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+          >
+            <span className="block w-12 h-full rounded-full bg-light-secondary-container" />
+          </motion.li>
+          {mobileTabs.map((tab) => {
+            const isActive = activeNav === tab.key;
+            return (
+              <li key={tab.key} className="min-w-0">
+                <Link
+                  to={tab.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`relative flex flex-col items-center gap-1 pt-2 pb-2 min-h-14 transition-colors duration-200 ${
+                    isActive
+                      ? 'text-light-secondary'
+                      : 'text-light-on-surface-variant'
+                  }`}
+                >
+                  <motion.span
+                    className="relative flex items-center justify-center w-12 h-7"
+                    initial={false}
+                    animate={{ scale: isActive ? 1.08 : 1, y: isActive ? -1 : 0 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+                  >
+                    {tab.icon}
+                  </motion.span>
+                  <span className="font-label text-label-sm truncate max-w-full px-1">
+                    {tab.label}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <UnifiedSearchModal />
+    </div>
+  );
+}
+
+function DueSoon() {
+  const { calendarEvents } = useScholar();
+  const today = dateKey(new Date());
+  const items = calendarEvents
+    .filter((ev) => ev.type !== 'session' && eventDate(ev) >= today)
+    .sort((a, b) => eventDate(a).localeCompare(eventDate(b)))
+    .slice(0, 2);
+  if (items.length === 0)
+    return (
+      <p className="font-body text-body-sm text-light-on-surface-variant">
+        Nothing due yet
+      </p>
+    );
+  return (
+    <div className="flex flex-col gap-2">
+      {items.map((ev) => (
+        <Link
+          key={ev.id}
+          to="/calendar"
+          className="flex flex-col gap-0.5 hover:opacity-80 transition-opacity"
+        >
+          <span className="font-label text-label-md text-light-on-surface truncate">
+            {ev.detail}
+          </span>
+          <span className="font-mono text-label-sm text-light-secondary">
+            {eventDate(ev) === today ? 'Today' : formatShortDate(eventDate(ev))}
+          </span>
+        </Link>
+      ))}
+    </div>
+  );
+}
