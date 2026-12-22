@@ -11,6 +11,7 @@ import React, {
 import {
   CalendarEvent,
   ChecklistItem,
+  Course,
   INITIAL_CALENDAR_EVENTS,
   INITIAL_CHECKLIST,
   INITIAL_NOTICES,
@@ -27,15 +28,34 @@ import {
   Subject,
   SubjectCode,
   UserPreferences,
+  WeeklyClass,
 } from '@/lib/scholar-data';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
-import { formatDayTitle, formatShortDate } from '@/lib/dates';
-import { deleteNote, finishUpload, startUpload } from '@/lib/drive.functions';
+import { dateKey, formatDayTitle, formatShortDate, parseKey } from '@/lib/dates';
+import {
+  deleteNote,
+  discardUploads,
+  finishImageSetUpload,
+  finishUpload,
+  renameNote,
+  startUpload,
+} from '@/lib/drive.functions';
 import type { Json } from '@/integrations/supabase/types';
 import { canDeleteResource, toResourceItem } from '@/lib/shared-resources';
+import { DEFAULT_COURSES, DEFAULT_WEEKLY_CLASSES } from '@/lib/default-timetable';
+import {
+  MAX_CLASSES,
+  MAX_COURSES,
+  normalizeCode,
+  sanitizeAttendance,
+  sanitizeClasses,
+  sanitizeCourses,
+  sessionsForDate,
+} from '@/lib/weekly-schedule';
+import { overallFraction, putWithProgress, type UploadProgress } from '@/lib/upload-progress';
 
 interface ScholarContextValue {
   // Auth
@@ -51,7 +71,11 @@ interface ScholarContextValue {
 
   // Data
   subjects: Subject[];
+  /** Today's classes: from the weekly timetable when there is one. */
   schedule: ScheduleSession[];
+  /** The student's weekly timetable, and their course list (code, name, faculty). */
+  weeklyClasses: WeeklyClass[];
+  courses: Course[];
   resources: ResourceItem[];
   recentFiles: RecentFile[];
   notices: NoticeItem[];
@@ -73,13 +97,21 @@ interface ScholarContextValue {
     uploader?: string | undefined;
   }) => ResourceItem;
   deleteResource: (id: string) => void;
-  /** Uploads a file to Drive and adds it to the library. Returns the new id, or null on failure. */
+  /**
+   * Uploads a file to Drive and adds it to the library. Several images become one connected
+   * note. Returns the new id, or null on failure.
+   */
   uploadResource: (input: {
-    file: File;
+    files: File[];
     subject: SubjectCode;
     category: ResourceCategory;
     title: string;
+    onProgress?: (progress: UploadProgress) => void;
   }) => Promise<string | null>;
+  setWeeklyClasses: (classes: WeeklyClass[]) => void;
+  setCourses: (courses: Course[]) => void;
+  /** Changes the title of a note the student uploaded. Returns false if it couldn't be saved. */
+  renameResource: (id: string, title: string) => Promise<boolean>;
   /** Only the student who uploaded a shared note can delete it. */
   canDelete: (item: ResourceItem) => boolean;
   addNotice: (input: {
@@ -143,6 +175,16 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   const sharedEditsRef = useRef(0);
   const [subjects, setSubjects] = useState<Subject[]>(INITIAL_SUBJECTS);
   const [schedule, setSchedule] = useState<ScheduleSession[]>(INITIAL_SCHEDULE);
+  const [weeklyClasses, setWeeklyClassesState] = useState<WeeklyClass[]>([]);
+  const [courses, setCoursesState] = useState<Course[]>([]);
+  // Which of the timetable's classes were attended, keyed `YYYY-MM-DD|classId`.
+  const [attendanceLog, setAttendanceLog] = useState<Record<string, boolean>>({});
+  // Today's date, kept current so the dashboard rolls over at midnight.
+  const [todayKey, setTodayKey] = useState(() => dateKey(new Date()));
+  useEffect(() => {
+    const id = setInterval(() => setTodayKey(dateKey(new Date())), 30_000);
+    return () => clearInterval(id);
+  }, []);
   // Notes uploaded by any student, shared with everyone; newest first.
   const [sharedResources, setSharedResources] = useState<ResourceItem[]>([]);
   const resources = useMemo(
@@ -239,6 +281,9 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       setProfileName('');
       setSubjects(INITIAL_SUBJECTS);
       setSchedule(INITIAL_SCHEDULE);
+      setWeeklyClassesState([]);
+      setCoursesState([]);
+      setAttendanceLog({});
       setSharedResources([]);
       setRecentFiles(INITIAL_RECENT_FILES);
       setSharedNotices([]);
@@ -286,6 +331,12 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
           setSubjects(ws['subjects'] as unknown as Subject[]);
         if (Array.isArray(ws['schedule']))
           setSchedule(ws['schedule'] as unknown as ScheduleSession[]);
+        // A timetable the student has never saved starts as the default one.
+        if (Array.isArray(ws['weeklyClasses'])) setWeeklyClassesState(sanitizeClasses(ws['weeklyClasses']));
+        else setWeeklyClassesState(DEFAULT_WEEKLY_CLASSES);
+        if (Array.isArray(ws['courses'])) setCoursesState(sanitizeCourses(ws['courses']));
+        else setCoursesState(DEFAULT_COURSES);
+        setAttendanceLog(sanitizeAttendance(ws['attendanceLog'], new Date()));
         if (Array.isArray(ws['recentFiles']))
           setRecentFiles(ws['recentFiles'] as unknown as RecentFile[]);
         if (isRecord(ws['noticeFlags'])) {
@@ -307,6 +358,10 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
           setCalendarEvents(ws['calendarEvents'] as unknown as CalendarEvent[]);
         if (Array.isArray(ws['checklist']))
           setChecklist(ws['checklist'] as unknown as ChecklistItem[]);
+      }
+      if (!isRecord(ws)) {
+        setWeeklyClassesState(DEFAULT_WEEKLY_CLASSES);
+        setCoursesState(DEFAULT_COURSES);
       }
       loadedForRef.current = userId;
       skipSaveRef.current = true;
@@ -333,6 +388,9 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     const workspace = {
       subjects,
       schedule,
+      weeklyClasses,
+      courses,
+      attendanceLog,
       recentFiles,
       noticeFlags,
       calendarEvents,
@@ -351,6 +409,9 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     userId,
     subjects,
     schedule,
+    weeklyClasses,
+    courses,
+    attendanceLog,
     recentFiles,
     noticeFlags,
     calendarEvents,
@@ -453,8 +514,51 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     await supabase.auth.signOut();
   }, [queryClient]);
 
+  // Today's classes come from the weekly timetable once the student has added one.
+  const todaySchedule = useMemo(
+    () =>
+      weeklyClasses.length > 0
+        ? sessionsForDate(weeklyClasses, courses, parseKey(todayKey), attendanceLog)
+        : schedule,
+    [weeklyClasses, courses, todayKey, attendanceLog, schedule]
+  );
+
+  const setWeeklyClasses = useCallback((next: WeeklyClass[]) => {
+    setWeeklyClassesState(next.slice(0, MAX_CLASSES));
+  }, []);
+
+  const setCourses = useCallback((next: Course[]) => {
+    setCoursesState(next.slice(0, MAX_COURSES));
+  }, []);
+
   const toggleAttendance = useCallback(
     (sessionId: string) => {
+      // Timetable classes: tick or untick this day's class.
+      const timetableSession = todaySchedule.find((s) => s.id === sessionId);
+      if (timetableSession && sessionId.includes('|')) {
+        const next = !attendanceLog[sessionId];
+        setAttendanceLog((prev) => {
+          const copy = { ...prev };
+          if (next) copy[sessionId] = true;
+          else delete copy[sessionId];
+          return copy;
+        });
+        // Keep a matching subject's attendance count in step, if the student has one.
+        const code = normalizeCode(timetableSession.subjectCode);
+        setSubjects((prev) =>
+          prev.map((sub) =>
+            normalizeCode(sub.code) !== code
+              ? sub
+              : { ...sub, attended: Math.max(0, Math.min(sub.total, sub.attended + (next ? 1 : -1))) }
+          )
+        );
+        showToast(
+          next
+            ? `Attendance recorded for ${timetableSession.subjectCode}`
+            : `Attendance unmarked for ${timetableSession.subjectCode}`
+        );
+        return;
+      }
       setSchedule((prev) =>
         prev.map((session) => {
           if (session.id !== sessionId) return session;
@@ -478,7 +582,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
         })
       );
     },
-    [showToast]
+    [todaySchedule, attendanceLog, showToast]
   );
 
   const addResource = useCallback(
@@ -580,32 +684,52 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
 
   const uploadResource = useCallback(
     async (input: {
-      file: File;
+      files: File[];
       subject: SubjectCode;
       category: ResourceCategory;
       title: string;
+      onProgress?: (progress: UploadProgress) => void;
     }) => {
+      const { files } = input;
+      if (files.length === 0) return null;
       sharedEditsRef.current += 1;
+      // Drive file IDs uploaded so far, so a failure part-way leaves nothing behind.
+      const uploadedIds: string[] = [];
+      const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
+      let doneBytes = 0;
+      const report = (currentLoaded: number) =>
+        input.onProgress?.({
+          filesDone: uploadedIds.length,
+          fileCount: files.length,
+          fraction: overallFraction(doneBytes, currentLoaded, totalBytes),
+        });
       try {
-        const session = await startUpload({
-          data: { name: input.file.name, size: input.file.size },
-        });
-        if (!session.url) {
-          showToast(session.error ?? 'Upload failed.');
-          return null;
+        report(0);
+        for (const file of files) {
+          const session = await startUpload({ data: { name: file.name, size: file.size } });
+          if (!session.url) {
+            showToast(session.error ?? 'Upload failed.');
+            await discardUploads({ data: { fileIds: uploadedIds } }).catch(console.error);
+            return null;
+          }
+          const put = await putWithProgress(session.url, file, (loaded) => report(loaded));
+          if (!put.ok) throw new Error(`Drive upload failed (${put.status})`);
+          const { id: fileId } = JSON.parse(put.text) as { id: string };
+          uploadedIds.push(fileId);
+          doneBytes += file.size;
+          report(0);
         }
-        const put = await fetch(session.url, { method: 'PUT', body: input.file });
-        if (!put.ok) throw new Error(`Drive upload failed (${put.status})`);
-        const { id: fileId } = (await put.json()) as { id: string };
-        const result = await finishUpload({
-          data: {
-            fileId,
-            subject: input.subject,
-            category: input.category,
-            title: input.title,
-            uploaderName: displayName,
-          },
-        });
+
+        const details = {
+          subject: input.subject,
+          category: input.category,
+          title: input.title,
+          uploaderName: displayName,
+        };
+        const result =
+          uploadedIds.length === 1
+            ? await finishUpload({ data: { ...details, fileId: uploadedIds[0]! } })
+            : await finishImageSetUpload({ data: { ...details, fileIds: uploadedIds } });
         if (!result.row) {
           showToast(result.error ?? 'Upload failed.');
           return null;
@@ -616,6 +740,9 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
         return item.id;
       } catch (error) {
         console.error(error);
+        if (uploadedIds.length > 0) {
+          await discardUploads({ data: { fileIds: uploadedIds } }).catch(console.error);
+        }
         showToast('Upload failed. Check your connection and try again.');
         return null;
       } finally {
@@ -645,6 +772,40 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
           setSharedResources((prev) => [target, ...prev]);
           showToast(error);
         });
+    },
+    [sharedResources, userId, showToast]
+  );
+
+  const renameResource = useCallback(
+    async (id: string, rawTitle: string) => {
+      const title = rawTitle.trim();
+      const target = sharedResources.find((item) => item.id === id);
+      if (!target || !canDeleteResource(target, userId)) {
+        showToast('Only the student who uploaded this can rename it.');
+        return false;
+      }
+      if (!title) {
+        showToast('Give the note a title first.');
+        return false;
+      }
+      if (title === target.title) return true;
+      setSharedResources((prev) => prev.map((item) => (item.id === id ? { ...item, title } : item)));
+      sharedEditsRef.current += 1;
+      try {
+        const { error } = await renameNote({ data: { id, title } });
+        if (error) throw new Error(error);
+        showToast('Title updated');
+        return true;
+      } catch (error) {
+        console.error(error);
+        setSharedResources((prev) =>
+          prev.map((item) => (item.id === id ? { ...item, title: target.title } : item))
+        );
+        showToast(error instanceof Error && error.message ? error.message : "Couldn't rename the note.");
+        return false;
+      } finally {
+        sharedEditsRef.current += 1;
+      }
     },
     [sharedResources, userId, showToast]
   );
@@ -834,7 +995,9 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       signOut,
       workspaceStatus,
       subjects,
-      schedule,
+      schedule: todaySchedule,
+      weeklyClasses,
+      courses,
       resources,
       recentFiles,
       notices,
@@ -845,6 +1008,9 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       addResource,
       uploadResource,
       deleteResource,
+      renameResource,
+      setWeeklyClasses,
+      setCourses,
       canDelete,
       addNotice,
       pinNoticeToCalendar,
@@ -869,7 +1035,9 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       signOut,
       workspaceStatus,
       subjects,
-      schedule,
+      todaySchedule,
+      weeklyClasses,
+      courses,
       resources,
       recentFiles,
       notices,
@@ -880,6 +1048,9 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       addResource,
       uploadResource,
       deleteResource,
+      renameResource,
+      setWeeklyClasses,
+      setCourses,
       canDelete,
       addNotice,
       pinNoticeToCalendar,

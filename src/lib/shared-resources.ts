@@ -1,4 +1,5 @@
-import type { ResourceItem } from './scholar-data';
+import { isImageFile, MAX_IMAGES_PER_SET } from './drive-files';
+import type { ResourceItem, SharedImage } from './scholar-data';
 
 /** A row of the shared library as stored online. */
 export interface SharedResourceRow {
@@ -26,6 +27,20 @@ export function formatUpdatedLabel(createdAt: string, now: number): string {
   return `Updated ${days} day${days === 1 ? '' : 's'} ago`;
 }
 
+/** The row's JSON is client-writable, so keep only well-formed images. */
+export function cleanImages(value: unknown): SharedImage[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const images: SharedImage[] = [];
+  for (const entry of value.slice(0, MAX_IMAGES_PER_SET)) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const { driveFileId, fileName, size } = entry as Record<string, unknown>;
+    if (typeof driveFileId !== 'string' || !/^[\w-]+$/.test(driveFileId)) continue;
+    if (typeof fileName !== 'string' || !isImageFile(fileName)) continue;
+    images.push({ driveFileId, fileName, size: typeof size === 'number' ? size : undefined });
+  }
+  return images.length > 0 ? images : undefined;
+}
+
 /** Turns a stored row into a library item, always trusting the row for id and owner. */
 export function toResourceItem(
   row: SharedResourceRow,
@@ -36,8 +51,11 @@ export function toResourceItem(
   const item = raw as ResourceItem;
   if (typeof item.title !== 'string' || typeof item.subject !== 'string')
     return null;
+  const { images: _rawImages, ...rest } = item;
+  const images = cleanImages(_rawImages);
   return {
-    ...item,
+    ...rest,
+    ...(images ? { images } : {}),
     id: row.id,
     ownerId: row.uploader_id,
     updatedLabel: formatUpdatedLabel(row.created_at, now),

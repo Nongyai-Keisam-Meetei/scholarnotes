@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { LogOut } from 'lucide-react';
 import { AppShell } from './AppShell';
 import { useScholar } from './ScholarProvider';
+import { WeeklyScheduleEditor } from './WeeklyScheduleEditor';
 import type { ThemeName } from '@/lib/theme';
 
 const THEME_OPTIONS: { value: ThemeName; label: string; hint: string }[] = [
@@ -121,6 +122,8 @@ export function ProfileView() {
               })}
             </div>
           </div>
+
+          <WeeklyScheduleEditor />
 
           {/* Theme */}
           <div className="flex flex-col gap-3 pt-4 border-t border-light-outline-variant">

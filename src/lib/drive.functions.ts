@@ -4,7 +4,14 @@ import { z } from 'zod';
 
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 
-import { DOWNLOAD_CHUNK_BYTES, fileProblem, formatSize, mimeFor } from './drive-files';
+import {
+  DOWNLOAD_CHUNK_BYTES,
+  MAX_IMAGES_PER_SET,
+  fileProblem,
+  formatSize,
+  isImageFile,
+  mimeFor,
+} from './drive-files';
 
 const fields = z.object({
   subject: z.string().min(1).max(40),
@@ -93,6 +100,89 @@ export const finishUpload = createServerFn({ method: 'POST' })
     return { row: { ...row, item }, error: null };
   });
 
+const fileId = z.string().regex(/^[\w-]+$/);
+
+/**
+ * Step 2 for several images uploaded together: verify every file, then save them as one
+ * library note so they stay connected. If anything is wrong, none of them are kept.
+ */
+export const finishImageSetUpload = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    fields.extend({ fileIds: z.array(fileId).min(2).max(MAX_IMAGES_PER_SET) }).parse(data)
+  )
+  .handler(async ({ data, context }) => {
+    const { driveFileInfo, driveDelete } = await import('./drive.server');
+    const discard = () => Promise.all(data.fileIds.map((id) => driveDelete(id).catch(console.error)));
+    if (new Set(data.fileIds).size !== data.fileIds.length) {
+      await discard();
+      return { row: null, error: "Those uploads couldn't be verified." };
+    }
+
+    const images: { driveFileId: string; fileName: string; size: number }[] = [];
+    for (const id of data.fileIds) {
+      const info = await driveFileInfo(id);
+      if (!info?.ours || info.uploader !== context.userId) {
+        await discard();
+        return { row: null, error: "Those uploads couldn't be verified." };
+      }
+      const problem = fileProblem(info) ?? (isImageFile(info.name) ? null : 'Only images can be uploaded together.');
+      if (problem) {
+        await discard();
+        return { row: null, error: problem };
+      }
+      images.push({ driveFileId: id, fileName: info.name, size: info.size });
+    }
+
+    const badge = BADGES[data.category];
+    const first = images[0]!;
+    const count = images.length;
+    const totalSize = images.reduce((sum, image) => sum + image.size, 0);
+    const uploader = data.uploaderName || 'a classmate';
+    const item = {
+      subject: data.subject,
+      category: data.category,
+      badgeLabel: badge.label,
+      badgeTone: badge.tone,
+      title: data.title || `${count} images`,
+      meta: `${data.subject} · Uploaded by ${uploader} · ${count} images · ${formatSize(totalSize)}`,
+      previewMeta: `${data.subject} · ${badge.label} · ${uploader}`,
+      previewBody: `${count} images (${formatSize(totalSize)}), shared by ${uploader}.`,
+      pageLabel: `${count} IMAGES`,
+      fileName: first.fileName,
+      driveFileId: first.driveFileId,
+      images,
+    };
+    const { data: row, error } = await context.supabase
+      .from('shared_resources')
+      .insert({ uploader_id: context.userId, subject: data.subject, item })
+      .select('id, uploader_id, item, created_at')
+      .single();
+    if (error) {
+      console.error(error);
+      await discard();
+      return { row: null, error: "Couldn't save the images to the library. Please try again." };
+    }
+    return { row: { ...row, item }, error: null };
+  });
+
+/** Removes files the caller uploaded to Drive that never made it into the library. */
+export const discardUploads = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ fileIds: z.array(fileId).max(MAX_IMAGES_PER_SET) }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { driveFileInfo, driveDelete } = await import('./drive.server');
+    for (const id of data.fileIds) {
+      try {
+        const info = await driveFileInfo(id);
+        if (info?.ours && info.uploader === context.userId) await driveDelete(id);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    return { error: null };
+  });
+
 /** One piece of a shared file, starting at byte `start`. */
 export const downloadNote = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
@@ -113,6 +203,42 @@ export const downloadNote = createServerFn({ method: 'POST' })
     });
   });
 
+const MAX_TITLE_LENGTH = 200;
+
+/** Changes the title of a note the caller uploaded. Nothing else in the note can be changed this way. */
+export const renameNote = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z.object({ id: z.string().uuid(), title: z.string().trim().min(1).max(MAX_TITLE_LENGTH) }).parse(data)
+  )
+  .handler(async ({ data, context }) => {
+    const { data: row, error } = await context.supabase
+      .from('shared_resources')
+      .select('uploader_id, item')
+      .eq('id', data.id)
+      .maybeSingle();
+    if (error) return { error: "Couldn't rename the note. Please try again." };
+    if (!row) return { error: 'That note no longer exists.' };
+    if (row.uploader_id !== context.userId) return { error: 'Only the student who uploaded this can rename it.' };
+    if (typeof row.item !== 'object' || row.item === null || Array.isArray(row.item)) {
+      return { error: "Couldn't rename the note. Please try again." };
+    }
+
+    // Students may not edit rows directly, so the change goes through the service role,
+    // after the ownership check above, and touches the title only.
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { error: updateError } = await supabaseAdmin
+      .from('shared_resources')
+      .update({ item: { ...row.item, title: data.title } })
+      .eq('id', data.id)
+      .eq('uploader_id', context.userId);
+    if (updateError) {
+      console.error(updateError);
+      return { error: "Couldn't rename the note. Please try again." };
+    }
+    return { error: null };
+  });
+
 /** Deletes the library entry and, if the caller uploaded it, the file in Drive. */
 export const deleteNote = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
@@ -127,13 +253,23 @@ export const deleteNote = createServerFn({ method: 'POST' })
     if (!row) return { error: null };
     if (row.uploader_id !== context.userId) return { error: 'Only the student who uploaded this can delete it.' };
 
-    const fileId = (row.item as { driveFileId?: unknown } | null)?.driveFileId;
-    if (typeof fileId === 'string') {
+    // The row's JSON is client-writable, so each file's ownership is checked against Drive's own tags.
+    const stored = row.item as { driveFileId?: unknown; images?: unknown } | null;
+    const ids = new Set<string>();
+    if (typeof stored?.driveFileId === 'string') ids.add(stored.driveFileId);
+    if (Array.isArray(stored?.images)) {
+      for (const image of stored.images.slice(0, MAX_IMAGES_PER_SET)) {
+        const id = (image as { driveFileId?: unknown } | null)?.driveFileId;
+        if (typeof id === 'string') ids.add(id);
+      }
+    }
+    if (ids.size > 0) {
       const { driveFileInfo, driveDelete } = await import('./drive.server');
       try {
-        // The row's JSON is client-writable, so ownership is checked against Drive's own tags.
-        const info = await driveFileInfo(fileId);
-        if (info?.ours && info.uploader === context.userId) await driveDelete(fileId);
+        for (const id of ids) {
+          const info = await driveFileInfo(id);
+          if (info?.ours && info.uploader === context.userId) await driveDelete(id);
+        }
       } catch (e) {
         console.error(e);
         return { error: "Couldn't delete the file from Google Drive. Please try again." };

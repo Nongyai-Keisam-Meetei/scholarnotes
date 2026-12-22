@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Check, CloudUpload, X } from 'lucide-react';
 import type { ResourceCategory, SubjectCode } from '@/lib/scholar-data';
-import { ACCEPTED_FILES, fileProblem } from '@/lib/drive-files';
+import { ACCEPTED_FILES, MAX_IMAGES_PER_SET, formatSize, imageSetProblem } from '@/lib/drive-files';
+import type { UploadProgress } from '@/lib/upload-progress';
 import { useScholar } from './ScholarProvider';
 
 interface UploadMaterialModalProps {
@@ -26,7 +27,8 @@ export function UploadMaterialModal({
   const [subject, setSubject] = useState<SubjectCode>(defaultSubject);
   const [category, setCategory] = useState<ResourceCategory>('notes');
   const [title, setTitle] = useState('');
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [progress, setProgress] = useState<UploadProgress | null>(null);
   // 'sending' and 'done' play the upload animation before the modal closes.
   const [phase, setPhase] = useState<'idle' | 'sending' | 'done'>('idle');
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -40,20 +42,25 @@ export function UploadMaterialModal({
 
   if (!open) return null;
 
+  const percent = Math.round((progress?.fraction ?? 0) * 100);
+
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
     if (phase !== 'idle') return;
-    if (!selectedFile) {
+    if (selectedFiles.length === 0) {
       showToast('Choose a file to upload first.');
       return;
     }
     setPhase('sending');
+    setProgress({ filesDone: 0, fileCount: selectedFiles.length, fraction: 0 });
     const id = await uploadResource({
-      file: selectedFile,
+      files: selectedFiles,
       subject,
       category,
       title: title.trim(),
+      onProgress: setProgress,
     });
+    setProgress(null);
     if (!id) {
       setPhase('idle');
       return;
@@ -63,7 +70,7 @@ export function UploadMaterialModal({
       setTimeout(() => {
         setPhase('idle');
         setTitle('');
-        setSelectedFile(null);
+        setSelectedFiles([]);
         onClose();
         showToast('Material uploaded and shared with everyone!');
         onUploaded?.(subject, id);
@@ -104,15 +111,31 @@ export function UploadMaterialModal({
                   <CloudUpload className="w-7 h-7" aria-hidden="true" />
                 </motion.div>
                 <p className="font-title text-title-md text-light-on-surface">
-                  Uploading to Drive…
+                  {percent >= 100
+                    ? 'Finishing up…'
+                    : progress && progress.fileCount > 1
+                      ? `Uploading ${Math.min(progress.filesDone + 1, progress.fileCount)} of ${progress.fileCount} to Drive…`
+                      : 'Uploading to Drive…'}
                 </p>
-                <div className="w-48 h-1.5 rounded-full bg-light-surface-container overflow-hidden">
-                  <motion.div
-                    className="h-full bg-light-secondary rounded-full"
-                    initial={{ width: '0%' }}
-                    animate={{ width: '100%' }}
-                    transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
-                  />
+                <div className="flex flex-col items-center gap-1.5">
+                  <div
+                    role="progressbar"
+                    aria-label="Upload progress"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={percent}
+                    className="w-56 h-2 rounded-full bg-light-surface-container overflow-hidden"
+                  >
+                    <motion.div
+                      className="h-full bg-light-secondary rounded-full"
+                      initial={{ width: '0%' }}
+                      animate={{ width: `${percent}%` }}
+                      transition={{ type: 'spring', stiffness: 160, damping: 24 }}
+                    />
+                  </div>
+                  <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums">
+                    {percent}%
+                  </span>
                 </div>
               </>
             ) : (
@@ -204,28 +227,59 @@ export function UploadMaterialModal({
               aria-hidden="true"
             />
             <span className="font-label text-label-md text-light-on-surface">
-              {selectedFile?.name || 'Choose a file'}
+              {selectedFiles.length === 0
+                ? 'Choose a file or several images'
+                : selectedFiles.length === 1
+                  ? selectedFiles[0]!.name
+                  : `${selectedFiles.length} images selected`}
             </span>
             <span className="font-body text-body-sm text-light-on-surface-variant">
-              PDF, Word, PowerPoint, images or text, up to 100 MB · Visible to all classmates.
+              PDF, Word, PowerPoint, images or text, up to 100 MB · Pick up to {MAX_IMAGES_PER_SET} images
+              to share them together · Visible to all classmates.
             </span>
             <input
               type="file"
+              multiple
               accept={ACCEPTED_FILES}
               className="hidden"
               onChange={(e) => {
-                const file = e.target.files?.[0];
+                const files = Array.from(e.target.files ?? []);
                 e.target.value = '';
-                if (!file) return;
-                const problem = fileProblem(file);
+                if (files.length === 0) return;
+                const problem = imageSetProblem(files);
                 if (problem) {
                   showToast(problem);
                   return;
                 }
-                setSelectedFile(file);
+                setSelectedFiles(files);
               }}
             />
           </label>
+          {selectedFiles.length > 1 && (
+            <ul className="flex flex-col gap-1 max-h-32 overflow-y-auto scrollbar-thin rounded border border-light-outline-variant bg-light-surface px-3 py-2">
+              {selectedFiles.map((file, index) => (
+                <li
+                  key={`${file.name}-${index}`}
+                  className="flex items-center justify-between gap-2 font-body text-body-sm text-light-on-surface"
+                >
+                  <span className="truncate">
+                    {file.name}{' '}
+                    <span className="font-mono text-label-sm text-light-on-surface-variant">
+                      {formatSize(file.size)}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${file.name}`}
+                    onClick={() => setSelectedFiles((prev) => prev.filter((_, i) => i !== index))}
+                    className="shrink-0 w-6 h-6 rounded flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container-low"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         <div className="flex justify-end gap-3">

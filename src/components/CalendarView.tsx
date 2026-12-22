@@ -97,11 +97,11 @@ export function CalendarView() {
           type="button"
           onClick={openSearch}
           aria-label="Search everything (Ctrl + K)"
-          className="hidden lg:flex flex-1 max-w-md w-full items-center justify-between gap-3 px-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-secondary text-left transition-colors duration-100 group"
+          className="hidden lg:flex flex-1 max-w-md w-full items-center justify-between gap-3 px-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-secondary text-left transition-[color,border-color,box-shadow,transform] duration-150 group hover:shadow-sm focus-visible:border-light-secondary focus-visible:shadow-sm active:scale-[0.985] motion-reduce:transition-none motion-reduce:transform-none"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <Search
-              className="w-[18px] h-[18px] text-light-secondary shrink-0"
+              className="w-[18px] h-[18px] text-light-secondary shrink-0 transition-transform duration-150 group-hover:scale-110 group-active:scale-90 motion-reduce:transform-none"
               aria-hidden="true"
             />
             <span className="font-body text-body-md text-light-on-surface-variant truncate">

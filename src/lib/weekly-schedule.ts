@@ -1,0 +1,138 @@
+import { dateKey, parseKey } from './dates';
+import type { Course, ScheduleSession, WeeklyClass } from './scholar-data';
+
+export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+export const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+export const MAX_CLASSES = 120;
+export const MAX_COURSES = 40;
+export const MAX_TITLE = 60;
+export const MAX_LOCATION = 60;
+export const MAX_COURSE_NAME = 80;
+/** How long a day's attendance ticks are kept. */
+const ATTENDANCE_KEEP_DAYS = 120;
+
+/** Monday = 0 … Sunday = 6. */
+export function weekdayIndex(date: Date): number {
+  return (date.getDay() + 6) % 7;
+}
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+export function isTime(value: unknown): value is string {
+  return typeof value === 'string' && TIME.test(value);
+}
+
+export function newId(prefix = 'c'): string {
+  return `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export function classProblem(input: { start: string; end: string; title: string }): string | null {
+  if (!input.title.trim()) return 'Enter the class, for example CH1101.';
+  if (!isTime(input.start) || !isTime(input.end)) return 'Choose a start and end time.';
+  if (input.start >= input.end) return 'The class must end after it starts.';
+  return null;
+}
+
+export function compareClasses(a: WeeklyClass, b: WeeklyClass): number {
+  return a.day - b.day || a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || a.title.localeCompare(b.title);
+}
+
+/** "CH 1101" and "ch1101" are the same course. */
+export function normalizeCode(code: string): string {
+  return code.replace(/\s+/g, '').toUpperCase();
+}
+
+/** Course codes mentioned in a label: "PH1101/CH1101 (1)" gives PH1101 and CH1101. */
+export function codesIn(text: string): string[] {
+  const found = text.match(/[A-Za-z]{2,4}\s?\d{3,4}[A-Za-z]?/g) ?? [];
+  return [...new Set(found.map(normalizeCode))];
+}
+
+function unique(values: string[]): string[] {
+  return [...new Set(values.filter(Boolean))];
+}
+
+/** The classes happening on one date, in time order, ready for the dashboard. */
+export function sessionsForDate(
+  classes: WeeklyClass[],
+  courses: Course[],
+  date: Date,
+  attendance: Record<string, boolean>
+): ScheduleSession[] {
+  const key = dateKey(date);
+  const day = weekdayIndex(date);
+  const byCode = new Map(courses.map((c) => [normalizeCode(c.code), c]));
+  return classes
+    .filter((c) => c.day === day)
+    .sort(compareClasses)
+    .map((c) => {
+      const matched = codesIn(c.title)
+        .map((code) => byCode.get(code))
+        .filter((course): course is Course => Boolean(course));
+      const id = `${key}|${c.id}`;
+      return {
+        id,
+        time: c.start,
+        timeRange: `${c.start} – ${c.end}`,
+        subjectCode: c.title,
+        title: unique(matched.map((m) => m.name)).join(' / ') || c.title,
+        location: c.location,
+        instructor: unique(matched.map((m) => m.faculty)).join(', '),
+        attended: attendance[id] === true,
+      };
+    });
+}
+
+function text(value: unknown, max: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+/** Saved data is read back defensively: anything malformed is dropped. */
+export function sanitizeClasses(value: unknown): WeeklyClass[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: WeeklyClass[] = [];
+  for (const raw of value.slice(0, MAX_CLASSES)) {
+    if (typeof raw !== 'object' || raw === null) continue;
+    const r = raw as Record<string, unknown>;
+    const id = text(r['id'], 40);
+    const day = r['day'];
+    const title = text(r['title'], MAX_TITLE);
+    if (!id || seen.has(id) || !title) continue;
+    if (typeof day !== 'number' || !Number.isInteger(day) || day < 0 || day > 6) continue;
+    if (!isTime(r['start']) || !isTime(r['end']) || r['start'] >= r['end']) continue;
+    seen.add(id);
+    out.push({ id, day, start: r['start'], end: r['end'], title, location: text(r['location'], MAX_LOCATION) });
+  }
+  return out;
+}
+
+export function sanitizeCourses(value: unknown): Course[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: Course[] = [];
+  for (const raw of value.slice(0, MAX_COURSES)) {
+    if (typeof raw !== 'object' || raw === null) continue;
+    const r = raw as Record<string, unknown>;
+    const code = text(r['code'], 20);
+    const key = normalizeCode(code);
+    if (!code || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ code, name: text(r['name'], MAX_COURSE_NAME), faculty: text(r['faculty'], MAX_COURSE_NAME) });
+  }
+  return out;
+}
+
+/** Keeps recent "attended" ticks, keyed `YYYY-MM-DD|classId`. */
+export function sanitizeAttendance(value: unknown, now: Date): Record<string, boolean> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  const oldest = now.getTime() - ATTENDANCE_KEEP_DAYS * 24 * 60 * 60 * 1000;
+  const out: Record<string, boolean> = {};
+  for (const [key, ticked] of Object.entries(value)) {
+    const match = /^(\d{4}-\d{2}-\d{2})\|.{1,40}$/.exec(key);
+    if (!match || ticked !== true) continue;
+    if (parseKey(match[1]!).getTime() < oldest) continue;
+    out[key] = true;
+  }
+  return out;
+}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import {
   BookOpen,
@@ -38,6 +39,7 @@ export function UnifiedSearchModal() {
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<Scope>('all');
   const inputRef = useRef<HTMLInputElement>(null);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (searchOpen) {
@@ -167,7 +169,10 @@ export function UnifiedSearchModal() {
   ];
 
   return (
-    <div
+    <motion.div
+      initial={reduceMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.15 }}
       className="fixed inset-0 z-50 bg-light-inverse-surface/50 flex items-start justify-center p-4 pt-16 sm:pt-24"
       role="dialog"
       aria-modal="true"
@@ -176,11 +181,28 @@ export function UnifiedSearchModal() {
         if (e.target === e.currentTarget) handleClose();
       }}
     >
-      <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded w-full max-w-2xl overflow-hidden flex flex-col shadow-lg">
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-light-outline-variant">
-          <Search
-            className="w-5 h-5 text-light-secondary shrink-0"
+      <motion.div
+        initial={reduceMotion ? false : { opacity: 0, y: -16, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+        className="bg-light-surface-container-lowest border border-light-outline-variant rounded w-full max-w-2xl overflow-hidden flex flex-col shadow-lg"
+      >
+        <div className="relative flex items-center gap-3 px-4 py-3 border-b border-light-outline-variant">
+          <motion.span
+            initial={reduceMotion ? false : { scale: 0.4, opacity: 0, rotate: -25 }}
+            animate={{ scale: 1, opacity: 1, rotate: 0 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 18, delay: 0.08 }}
+            className="inline-flex shrink-0"
+          >
+            <Search className="w-5 h-5 text-light-secondary" aria-hidden="true" />
+          </motion.span>
+          <motion.span
             aria-hidden="true"
+            initial={reduceMotion ? false : { scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ duration: 0.35, delay: 0.1, ease: 'easeOut' }}
+            style={{ originX: 0 }}
+            className="absolute left-0 right-0 -bottom-px h-0.5 bg-light-secondary"
           />
           <label id="unified-search-label" htmlFor="unified-search-input" className="sr-only">
             Search everything in Scholar Notes
@@ -259,7 +281,7 @@ export function UnifiedSearchModal() {
             No matching notes, subjects, notices, or calendar items found.
           </div>
         )}
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

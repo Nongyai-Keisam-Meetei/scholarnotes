@@ -5,8 +5,8 @@ import { useSearch } from '@tanstack/react-router';
 import {
   Download,
   ExternalLink,
-  FilePenLine,
   FileUp,
+  Pencil,
   Search,
   Sparkles,
   Trash2,
@@ -14,8 +14,10 @@ import {
 import { AppShell } from './AppShell';
 import { useScholar } from './ScholarProvider';
 import { SubjectIcon } from './SubjectIcon';
-import { getSharedFile } from '@/lib/drive-client';
-import { canOpenInBrowser } from '@/lib/drive-files';
+import { downloadSharedZip, getSharedFile, isImageSet } from '@/lib/drive-client';
+import { isImageFile, isPdfFile } from '@/lib/drive-files';
+import { ImageViewerModal } from './ImageViewerModal';
+import { RenameNoteModal } from './RenameNoteModal';
 import { UploadMaterialModal } from './UploadMaterialModal';
 import {
   ResourceItem,
@@ -41,6 +43,7 @@ export function SubjectNotesView() {
     subjects,
     resources,
     deleteResource,
+    renameResource,
     canDelete,
     getSubjectFileCount,
     openSearch,
@@ -64,6 +67,8 @@ export function SubjectNotesView() {
   const [selectedId, setSelectedId] = useState<string>('res-ma-1');
   const [uploadOpen, setUploadOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<ResourceItem | null>(null);
+  const [renaming, setRenaming] = useState<ResourceItem | null>(null);
+  const [viewingImage, setViewingImage] = useState<ResourceItem | null>(null);
   // The note that was just uploaded: it animates into the list and stays highlighted briefly.
   const [freshId, setFreshId] = useState<string | null>(null);
   const previewRef = useRef<HTMLElement | null>(null);
@@ -161,7 +166,29 @@ export function SubjectNotesView() {
     });
   };
 
+  // Images open in the in-app viewer and PDFs go to the person's own PDF viewer (their
+  // browser's, or an external app). Anything else just shows in the preview pane.
+  const handleView = (item: ResourceItem) => {
+    if (item.driveFileId && isImageFile(item.fileName)) {
+      setViewingImage(item);
+    } else if (item.driveFileId && isPdfFile(item.fileName)) {
+      handleFile(item, 'open');
+    } else {
+      selectItem(item.id);
+    }
+  };
+
+  const handleZip = (item: ResourceItem) => {
+    const total = item.images?.length ?? 0;
+    showToast(`Preparing ${total} images as a zip...`);
+    downloadSharedZip(item).catch((error) => {
+      console.error(error);
+      showToast("Couldn't build the zip. Some images may have been deleted.");
+    });
+  };
+
   const handleDownload = (item: ResourceItem) => {
+    if (isImageSet(item)) return handleZip(item);
     if (item.driveFileId) return handleFile(item, 'download');
     const parts = [
       item.title,
@@ -210,16 +237,6 @@ export function SubjectNotesView() {
               />
               <span className="font-label text-label-lg">Study guide</span>
             </Link>
-            <Link
-              to="/note-editor"
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-100 whitespace-nowrap"
-            >
-              <FilePenLine
-                className="w-[18px] h-[18px] text-light-secondary"
-                aria-hidden="true"
-              />
-              <span className="font-label text-label-lg">Write note</span>
-            </Link>
             <button
               type="button"
               onClick={() => setUploadOpen(true)}
@@ -236,11 +253,11 @@ export function SubjectNotesView() {
           type="button"
           onClick={openSearch}
           aria-label="Search everything (Ctrl + K)"
-          className="hidden lg:flex w-full max-w-xl min-w-0 items-center justify-between gap-3 px-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-secondary text-left transition-colors duration-100 group"
+          className="hidden lg:flex w-full max-w-xl min-w-0 items-center justify-between gap-3 px-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-secondary text-left transition-[color,border-color,box-shadow,transform] duration-150 group hover:shadow-sm focus-visible:border-light-secondary focus-visible:shadow-sm active:scale-[0.985] motion-reduce:transition-none motion-reduce:transform-none"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <Search
-              className="w-[18px] h-[18px] text-light-secondary shrink-0"
+              className="w-[18px] h-[18px] text-light-secondary shrink-0 transition-transform duration-150 group-hover:scale-110 group-active:scale-90 motion-reduce:transform-none"
               aria-hidden="true"
             />
             <span className="font-body text-body-md text-light-on-surface-variant truncate">
@@ -501,7 +518,7 @@ export function SubjectNotesView() {
                       <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          onClick={() => selectItem(item.id)}
+                          onClick={() => handleView(item)}
                           className={`px-3 py-1 rounded text-label-md font-label whitespace-nowrap transition-colors ${
                             isSelected && !isMisc
                               ? 'bg-light-secondary text-light-on-secondary'
@@ -512,21 +529,12 @@ export function SubjectNotesView() {
                         </button>
                         {item.driveFileId ? (
                           <>
-                            {canOpenInBrowser(item.fileName) && (
-                              <button
-                                type="button"
-                                onClick={() => handleFile(item, 'open')}
-                                className="px-3 py-1 rounded border border-light-outline-variant text-label-md font-label text-light-on-surface hover:bg-light-surface-container-low whitespace-nowrap transition-colors"
-                              >
-                                Open
-                              </button>
-                            )}
                             <button
                               type="button"
-                              onClick={() => handleFile(item, 'download')}
+                              onClick={() => handleDownload(item)}
                               className="px-3 py-1 rounded border border-light-outline-variant text-label-md font-label text-light-on-surface hover:bg-light-surface-container-low whitespace-nowrap transition-colors"
                             >
-                              Download
+                              {isImageSet(item) ? 'Download zip' : 'Download'}
                             </button>
                           </>
                         ) : isMisc ? (
@@ -556,6 +564,16 @@ export function SubjectNotesView() {
                             className="px-3 py-1 rounded border border-light-outline-variant text-label-md font-label text-light-on-surface hover:bg-light-surface-container-low whitespace-nowrap transition-colors"
                           >
                             Download
+                          </button>
+                        )}
+                        {canDelete(item) && (
+                          <button
+                            type="button"
+                            onClick={() => setRenaming(item)}
+                            aria-label={`Rename ${item.title}`}
+                            className="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant text-light-on-surface-variant hover:bg-light-surface-container-low transition-colors duration-100 shrink-0"
+                          >
+                            <Pencil className="w-4 h-4" aria-hidden="true" />
                           </button>
                         )}
                         {canDelete(item) && (
@@ -680,7 +698,9 @@ export function SubjectNotesView() {
                   className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-secondary text-light-on-secondary hover:opacity-90 transition-opacity duration-100 whitespace-nowrap"
                 >
                   <Download className="w-[18px] h-[18px]" aria-hidden="true" />
-                  <span className="font-label text-label-lg">Download PDF</span>
+                  <span className="font-label text-label-lg">
+                    {isImageSet(previewItem) ? 'Download all (.zip)' : 'Download PDF'}
+                  </span>
                 </button>
               </div>
             </>
@@ -691,6 +711,14 @@ export function SubjectNotesView() {
           )}
         </section>
       </div>
+
+      <RenameNoteModal
+        item={renaming}
+        onClose={() => setRenaming(null)}
+        onSave={(id, title) => renameResource(id, title)}
+      />
+
+      <ImageViewerModal item={viewingImage} onClose={() => setViewingImage(null)} />
 
       {/* Upload File Modal */}
       <UploadMaterialModal

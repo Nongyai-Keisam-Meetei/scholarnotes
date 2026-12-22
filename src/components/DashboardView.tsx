@@ -23,6 +23,7 @@ export function DashboardView() {
   const {
     subjects,
     schedule,
+    weeklyClasses,
     recentFiles,
     toggleAttendance,
     openSearch,
@@ -70,11 +71,11 @@ export function DashboardView() {
           type="button"
           onClick={openSearch}
           aria-label="Search everything (Ctrl + K)"
-          className="hidden lg:flex flex-1 max-w-md w-full items-center justify-between gap-3 px-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-secondary text-left transition-colors duration-100 group"
+          className="hidden lg:flex flex-1 max-w-md w-full items-center justify-between gap-3 px-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-secondary text-left transition-[color,border-color,box-shadow,transform] duration-150 group hover:shadow-sm focus-visible:border-light-secondary focus-visible:shadow-sm active:scale-[0.985] motion-reduce:transition-none motion-reduce:transform-none"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <Search
-              className="w-[18px] h-[18px] text-light-secondary shrink-0"
+              className="w-[18px] h-[18px] text-light-secondary shrink-0 transition-transform duration-150 group-hover:scale-110 group-active:scale-90 motion-reduce:transform-none"
               aria-hidden="true"
             />
             <span className="font-body text-body-md text-light-on-surface-variant truncate">
@@ -130,6 +131,21 @@ export function DashboardView() {
           </div>
 
           <div className="flex flex-col divide-y divide-light-outline-variant">
+            {schedule.length === 0 && (
+              <p className="py-2 font-body text-body-md text-light-on-surface-variant">
+                {weeklyClasses.length > 0 ? (
+                  'No classes today. Enjoy the free time!'
+                ) : (
+                  <>
+                    You haven&apos;t added a weekly schedule yet.{' '}
+                    <Link to="/profile" className="text-light-secondary hover:underline">
+                      Add it in your profile
+                    </Link>{' '}
+                    and today&apos;s classes will show up here.
+                  </>
+                )}
+              </p>
+            )}
             {schedule.map((session) => (
               <div
                 key={session.id}
@@ -150,12 +166,16 @@ export function DashboardView() {
                       {session.timeRange}
                     </span>
                   </div>
-                  <h3 className="font-title text-title-md text-light-on-surface truncate">
-                    {session.title}
-                  </h3>
-                  <p className="font-body text-body-sm text-light-on-surface-variant truncate">
-                    {session.location} · {session.instructor}
-                  </p>
+                  {session.title !== session.subjectCode && (
+                    <h3 className="font-title text-title-md text-light-on-surface truncate">
+                      {session.title}
+                    </h3>
+                  )}
+                  {(session.location || session.instructor) && (
+                    <p className="font-body text-body-sm text-light-on-surface-variant truncate">
+                      {[session.location, session.instructor].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
                 </div>
 
                 <AttendanceButton

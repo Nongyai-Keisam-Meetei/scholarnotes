@@ -144,7 +144,7 @@ export function AppShell({
             onClick={openSearch}
             aria-label="Search everything"
             title="Search"
-            className="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-secondary shrink-0"
+            className="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-secondary shrink-0 transition-transform duration-150 active:scale-90 motion-reduce:transform-none"
           >
             <Search className="w-4 h-4" aria-hidden="true" />
           </button>

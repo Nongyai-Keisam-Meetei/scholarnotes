@@ -36,14 +36,43 @@ export interface ScheduleSession {
   id: string;
   time: string;
   timeRange: string;
-  subjectCode: SubjectCode;
+  /** The subject's code, or for a weekly-timetable class the label the student typed. */
+  subjectCode: string;
   title: string;
   location: string;
   instructor: string;
   attended: boolean;
 }
 
+/** One class in a student's weekly timetable. It repeats every week on `day`. */
+export interface WeeklyClass {
+  id: string;
+  /** 0 = Monday … 6 = Sunday. */
+  day: number;
+  /** 24-hour HH:MM. */
+  start: string;
+  end: string;
+  /** What the student calls it, usually a course code such as "CH1101". */
+  title: string;
+  /** Room or hall; may be empty. */
+  location: string;
+}
+
+/** A course in the student's course list: the code, its name and who teaches it. */
+export interface Course {
+  code: string;
+  name: string;
+  faculty: string;
+}
+
 export type ResourceCategory = 'notes' | 'slides' | 'books' | 'misc';
+
+/** One image of an image set shared as a single note. */
+export interface SharedImage {
+  driveFileId: string;
+  fileName: string;
+  size?: number | undefined;
+}
 
 export interface ResourceItem {
   id: string;
@@ -63,6 +92,8 @@ export interface ResourceItem {
   fileName: string;
   /** Google Drive file ID, set on notes uploaded with a file. */
   driveFileId?: string;
+  /** Set when several images were uploaded together: every image, in order. The first one is also `driveFileId`. */
+  images?: SharedImage[];
   hasFullPdf?: boolean;
   externalUrl?: string;
   codeSnippet?: string | undefined;
