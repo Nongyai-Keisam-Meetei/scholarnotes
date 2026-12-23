@@ -1,21 +1,27 @@
 import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { BellPlus, Check, Search, X } from 'lucide-react';
+import { BellPlus, Check, Pencil, Search, Trash2, X } from 'lucide-react';
 import { AppShell } from './AppShell';
 import { useScholar } from './ScholarProvider';
 import {
   NoticeCategory,
+  NoticeItem,
   RADAR_ITEMS,
   SubjectCode,
 } from '@/lib/scholar-data';
 
 type NoticeFilter = 'all' | NoticeCategory;
 
+const DEFAULT_BODY = 'Shared bulletin posted to the Fall ’26 cohort notice board.';
+
 export function NoticeBoardView() {
   const {
     subjects,
     notices,
     addNotice,
+    canEditNotice,
+    updateNotice,
+    deleteNotice,
     pinNoticeToCalendar,
     toggleNoticeRsvp,
     openSearch,
@@ -23,6 +29,9 @@ export function NoticeBoardView() {
 
   const [filter, setFilter] = useState<NoticeFilter>('all');
   const [modalOpen, setModalOpen] = useState(false);
+  // Set while an existing notice is being edited, instead of a new one posted.
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   // Modal form state
   const [newCategory, setNewCategory] = useState<NoticeCategory>('exam');
@@ -43,22 +52,57 @@ export function NoticeBoardView() {
     { key: 'dept', label: 'Departmental' },
   ];
 
-  const handlePublish = (e: React.FormEvent) => {
+  const closeModal = () => {
+    setModalOpen(false);
+    setEditingId(null);
+  };
+
+  const openNewNotice = () => {
+    setEditingId(null);
+    setNewTitle('');
+    setNewBody('');
+    setNewDate('');
+    setModalOpen(true);
+  };
+
+  const openEditNotice = (notice: NoticeItem) => {
+    setEditingId(notice.id);
+    setNewCategory(notice.category);
+    setNewSubject(notice.subject);
+    setNewTitle(notice.title);
+    // Posts that carry the stock filler text show an empty box to edit.
+    setNewBody(notice.body === DEFAULT_BODY ? '' : notice.body);
+    setNewDate(notice.calendarDate ?? '');
+    setModalOpen(true);
+  };
+
+  const handleDelete = async (notice: NoticeItem) => {
+    if (!window.confirm(`Delete "${notice.title}"? It will be removed for everyone.`)) return;
+    await deleteNotice(notice.id);
+  };
+
+  const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim()) return;
-    addNotice({
+    if (!newTitle.trim() || saving) return;
+    const fields = {
       category: newCategory,
       subject: newSubject,
       title: newTitle.trim(),
       date: newDate || undefined,
-      body:
-        newBody.trim() ||
-        'Shared bulletin posted to the Fall ’26 cohort notice board.',
-    });
+      body: newBody.trim() || DEFAULT_BODY,
+    };
+    if (editingId) {
+      setSaving(true);
+      const ok = await updateNotice(editingId, fields);
+      setSaving(false);
+      if (!ok) return;
+    } else {
+      addNotice(fields);
+    }
     setNewTitle('');
     setNewBody('');
     setNewDate('');
-    setModalOpen(false);
+    closeModal();
   };
 
   return (
@@ -104,7 +148,7 @@ export function NoticeBoardView() {
           </Link>
           <button
             type="button"
-            onClick={() => setModalOpen(true)}
+            onClick={openNewNotice}
             className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-secondary text-light-on-secondary hover:opacity-90 transition-opacity duration-100 whitespace-nowrap shrink-0"
           >
             <BellPlus className="w-[18px] h-[18px]" aria-hidden="true" />
@@ -207,7 +251,29 @@ export function NoticeBoardView() {
                   <span className="font-mono text-label-sm text-light-on-surface-variant">
                     {notice.postedBy}
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {canEditNotice(notice) && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openEditNotice(notice)}
+                          aria-label={`Edit ${notice.title}`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-light-outline-variant text-label-md font-label text-light-on-surface hover:bg-light-surface-container-low whitespace-nowrap transition-colors"
+                        >
+                          <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(notice)}
+                          aria-label={`Delete ${notice.title}`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-light-outline-variant text-label-md font-label text-light-error hover:bg-light-error-container whitespace-nowrap transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          Delete
+                        </button>
+                      </>
+                    )}
                     {notice.actionType === 'exam' && (
                       <>
                         <Link
@@ -345,7 +411,7 @@ export function NoticeBoardView() {
           aria-modal="true"
           aria-labelledby="notice-modal-title"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setModalOpen(false);
+            if (e.target === e.currentTarget && !saving) closeModal();
           }}
         >
           <form
@@ -357,11 +423,11 @@ export function NoticeBoardView() {
                 id="notice-modal-title"
                 className="font-headline text-title-lg text-light-on-surface"
               >
-                Post notice or deadline
+                {editingId ? 'Edit notice' : 'Post notice or deadline'}
               </h2>
               <button
                 type="button"
-                onClick={() => setModalOpen(false)}
+                onClick={closeModal}
                 aria-label="Close modal"
                 className="w-8 h-8 rounded border border-light-outline-variant flex items-center justify-center text-light-on-surface-variant hover:text-light-on-surface"
               >
@@ -413,6 +479,7 @@ export function NoticeBoardView() {
                   type="text"
                   required
                   value={newTitle}
+                  maxLength={200}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="e.g., CS1101 Office Hours Extended"
                   className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-secondary focus:outline-none"
@@ -435,6 +502,7 @@ export function NoticeBoardView() {
                 </span>
                 <textarea
                   rows={3}
+                  maxLength={2000}
                   value={newBody}
                   onChange={(e) => setNewBody(e.target.value)}
                   placeholder="Location, due time, or exam instructions..."
@@ -445,16 +513,17 @@ export function NoticeBoardView() {
             <div className="flex justify-end gap-3">
               <button
                 type="button"
-                onClick={() => setModalOpen(false)}
+                onClick={closeModal}
                 className="px-4 py-2 rounded border border-light-outline-variant text-label-lg font-label text-light-on-surface hover:bg-light-surface-container-low"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded bg-light-secondary text-light-on-secondary text-label-lg font-label hover:opacity-90"
+                disabled={saving}
+                className="px-4 py-2 rounded bg-light-secondary text-light-on-secondary text-label-lg font-label hover:opacity-90 disabled:opacity-50"
               >
-                Publish notice
+                {editingId ? (saving ? 'Saving…' : 'Save changes') : 'Publish notice'}
               </button>
             </div>
           </form>

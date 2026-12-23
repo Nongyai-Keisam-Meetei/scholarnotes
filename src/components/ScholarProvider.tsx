@@ -34,7 +34,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
-import { dateKey, formatDayTitle, formatShortDate, parseKey } from '@/lib/dates';
+import { dateKey, eventDate, formatDayTitle, formatShortDate, parseKey } from '@/lib/dates';
 import {
   deleteNote,
   discardUploads,
@@ -44,12 +44,15 @@ import {
   startUpload,
 } from '@/lib/drive.functions';
 import type { Json } from '@/integrations/supabase/types';
-import { canDeleteResource, toResourceItem } from '@/lib/shared-resources';
+import { canDeleteResource, toResourceItem, type SharedResourceRow } from '@/lib/shared-resources';
+import { LiveAlerts, type LiveAlert } from './LiveAlerts';
 import { DEFAULT_COURSES, DEFAULT_WEEKLY_CLASSES } from '@/lib/default-timetable';
 import {
   MAX_CLASSES,
   MAX_COURSES,
-  normalizeCode,
+  attendanceByCourse,
+  isDateKey,
+  type CourseAttendance,
   sanitizeAttendance,
   sanitizeClasses,
   sanitizeCourses,
@@ -76,6 +79,11 @@ interface ScholarContextValue {
   /** The student's weekly timetable, and their course list (code, name, faculty). */
   weeklyClasses: WeeklyClass[];
   courses: Course[];
+  /** Attendance per course counted from the timetable; null when there is no timetable. */
+  attendanceTracker: CourseAttendance[] | null;
+  /** The day (YYYY-MM-DD) attendance is counted from. */
+  attendanceStart: string;
+  setAttendanceStart: (key: string) => void;
   resources: ResourceItem[];
   recentFiles: RecentFile[];
   notices: NoticeItem[];
@@ -121,6 +129,21 @@ interface ScholarContextValue {
     body: string;
     date?: string | undefined;
   }) => void;
+  /** Only the student who posted a notice can edit or delete it. */
+  canEditNotice: (notice: NoticeItem) => boolean;
+  updateNotice: (
+    id: string,
+    input: {
+      category: NoticeCategory;
+      subject: SubjectCode;
+      title: string;
+      body: string;
+      date?: string | undefined;
+    }
+  ) => Promise<boolean>;
+  deleteNotice: (id: string) => Promise<boolean>;
+  /** Removes an event from this student's own calendar. */
+  deleteCalendarEvent: (id: string) => void;
   pinNoticeToCalendar: (noticeId: string) => void;
   toggleNoticeRsvp: (noticeId: string) => void;
   addCalendarActivity: (input: {
@@ -179,12 +202,16 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   const [courses, setCoursesState] = useState<Course[]>([]);
   // Which of the timetable's classes were attended, keyed `YYYY-MM-DD|classId`.
   const [attendanceLog, setAttendanceLog] = useState<Record<string, boolean>>({});
-  // Today's date, kept current so the dashboard rolls over at midnight.
-  const [todayKey, setTodayKey] = useState(() => dateKey(new Date()));
+  // The first day attendance is counted from; classes before it aren't held against the student.
+  const [attendanceStart, setAttendanceStartState] = useState(() => dateKey(new Date()));
+  // The current time, refreshed every minute, so the dashboard rolls over at midnight and
+  // attendance totals follow the clock.
+  const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const id = setInterval(() => setTodayKey(dateKey(new Date())), 30_000);
+    const id = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(id);
   }, []);
+  const todayKey = dateKey(now);
   // Notes uploaded by any student, shared with everyone; newest first.
   const [sharedResources, setSharedResources] = useState<ResourceItem[]>([]);
   const resources = useMemo(
@@ -221,6 +248,30 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   // Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Alerts for things classmates just posted; each closes itself after a few seconds.
+  const [liveAlerts, setLiveAlerts] = useState<LiveAlert[]>([]);
+  const alertTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const dismissAlert = useCallback((id: string) => {
+    const timer = alertTimersRef.current.get(id);
+    if (timer) clearTimeout(timer);
+    alertTimersRef.current.delete(id);
+    setLiveAlerts((prev) => prev.filter((a) => a.id !== id));
+  }, []);
+  const pushAlert = useCallback(
+    (alert: Omit<LiveAlert, 'id'>) => {
+      const id = crypto.randomUUID();
+      // Keep at most three on screen: the oldest makes way.
+      setLiveAlerts((prev) => [...prev.slice(-2), { ...alert, id }]);
+      alertTimersRef.current.set(id, setTimeout(() => dismissAlert(id), 8000));
+    },
+    [dismissAlert]
+  );
+  useEffect(() => {
+    const timers = alertTimersRef.current;
+    return () => {
+      for (const timer of timers.values()) clearTimeout(timer);
+    };
+  }, []);
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -284,6 +335,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       setWeeklyClassesState([]);
       setCoursesState([]);
       setAttendanceLog({});
+      setAttendanceStartState(dateKey(new Date()));
       setSharedResources([]);
       setRecentFiles(INITIAL_RECENT_FILES);
       setSharedNotices([]);
@@ -326,6 +378,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
         });
       }
       const ws = data.workspace;
+      // Attendance is counted from the day the student first opens the app with a timetable.
+      let startDefaulted = !isRecord(ws);
       if (isRecord(ws)) {
         if (Array.isArray(ws['subjects']))
           setSubjects(ws['subjects'] as unknown as Subject[]);
@@ -337,6 +391,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(ws['courses'])) setCoursesState(sanitizeCourses(ws['courses']));
         else setCoursesState(DEFAULT_COURSES);
         setAttendanceLog(sanitizeAttendance(ws['attendanceLog'], new Date()));
+        if (isDateKey(ws['attendanceStart'])) setAttendanceStartState(ws['attendanceStart']);
+        else startDefaulted = true;
         if (Array.isArray(ws['recentFiles']))
           setRecentFiles(ws['recentFiles'] as unknown as RecentFile[]);
         if (isRecord(ws['noticeFlags'])) {
@@ -364,7 +420,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
         setCoursesState(DEFAULT_COURSES);
       }
       loadedForRef.current = userId;
-      skipSaveRef.current = true;
+      // A start day that was just chosen must be saved now, or it would restart tomorrow.
+      skipSaveRef.current = !startDefaulted;
       setWorkspaceStatus('ready');
     })();
     return () => {
@@ -391,6 +448,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       weeklyClasses,
       courses,
       attendanceLog,
+      attendanceStart,
       recentFiles,
       noticeFlags,
       calendarEvents,
@@ -412,6 +470,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     weeklyClasses,
     courses,
     attendanceLog,
+    attendanceStart,
     recentFiles,
     noticeFlags,
     calendarEvents,
@@ -449,7 +508,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     for (;;) {
       const { data, error } = await supabase
         .from('shared_notices')
-        .select('id, item')
+        .select('id, author_id, item')
         .order('created_at', { ascending: false })
         .order('id')
         .range(from, from + 499);
@@ -457,7 +516,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       if (data.length === 0) break;
       for (const row of data) {
         if (isRecord(row.item) && typeof row.item['title'] === 'string') {
-          rows.push({ ...(row.item as unknown as NoticeItem), id: row.id });
+          // The author comes from the table, not the JSON, so it can't be faked.
+          rows.push({ ...(row.item as unknown as NoticeItem), id: row.id, authorId: row.author_id });
         }
       }
       from += data.length;
@@ -494,6 +554,78 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     };
   }, [userId, loadSharedResources, loadSharedNotices]);
 
+  // Live updates: a classmate's new, edited or deleted notice or note shows up here straight
+  // away, and a new one pops an alert. This needs the realtime SQL (see supabase/setup.sql);
+  // without it the lists still refresh when the tab is opened again.
+  useEffect(() => {
+    if (!userId) return;
+    type Row = Record<string, unknown>;
+    const noticeFrom = (row: Row): NoticeItem | null =>
+      typeof row['id'] === 'string' && isRecord(row['item']) && typeof row['item']['title'] === 'string'
+        ? ({
+            ...(row['item'] as unknown as NoticeItem),
+            id: row['id'],
+            ...(typeof row['author_id'] === 'string' ? { authorId: row['author_id'] } : {}),
+          } as NoticeItem)
+        : null;
+
+    const channel = supabase
+      .channel('shared-updates')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'shared_notices' }, (payload) => {
+        sharedEditsRef.current += 1;
+        if (payload.eventType === 'DELETE') {
+          const id = (payload.old as Row)['id'];
+          if (typeof id === 'string') setSharedNotices((prev) => prev.filter((n) => n.id !== id));
+          return;
+        }
+        const row = payload.new as Row;
+        const notice = noticeFrom(row);
+        if (!notice) return;
+        if (payload.eventType === 'UPDATE') {
+          setSharedNotices((prev) => prev.map((n) => (n.id === notice.id ? notice : n)));
+          return;
+        }
+        setSharedNotices((prev) => (prev.some((n) => n.id === notice.id) ? prev : [notice, ...prev]));
+        if (row['author_id'] !== userId) {
+          pushAlert({
+            kind: 'notice',
+            heading: 'New notice posted',
+            detail: `${notice.title} · ${notice.postedBy}`,
+            to: 'notice-board',
+          });
+        }
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'shared_resources' }, (payload) => {
+        sharedEditsRef.current += 1;
+        if (payload.eventType === 'DELETE') {
+          const id = (payload.old as Row)['id'];
+          if (typeof id === 'string') setSharedResources((prev) => prev.filter((r) => r.id !== id));
+          return;
+        }
+        const item = toResourceItem(payload.new as SharedResourceRow, Date.now());
+        if (!item) return;
+        if (payload.eventType === 'UPDATE') {
+          setSharedResources((prev) => prev.map((r) => (r.id === item.id ? item : r)));
+          return;
+        }
+        setSharedResources((prev) => (prev.some((r) => r.id === item.id) ? prev : [item, ...prev]));
+        if (item.ownerId !== userId) {
+          pushAlert({
+            kind: 'note',
+            heading: 'New note shared',
+            detail: `${item.title} · ${item.subject}`,
+            to: 'subject-notes',
+            subject: item.subject,
+          });
+        }
+      })
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [userId, pushAlert]);
+
   // Global Ctrl+K / Cmd+K shortcut
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -523,6 +655,24 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     [weeklyClasses, courses, todayKey, attendanceLog, schedule]
   );
 
+  // Attendance per course, counted from the timetable. Null until the student has one.
+  const attendanceTracker = useMemo<CourseAttendance[] | null>(
+    () =>
+      weeklyClasses.length > 0
+        ? attendanceByCourse(weeklyClasses, courses, attendanceLog, attendanceStart, now)
+        : null,
+    [weeklyClasses, courses, attendanceLog, attendanceStart, now]
+  );
+
+  const setAttendanceStart = useCallback(
+    (key: string) => {
+      if (!isDateKey(key)) return;
+      // Can't start counting in the future.
+      setAttendanceStartState(key > dateKey(new Date()) ? dateKey(new Date()) : key);
+    },
+    []
+  );
+
   const setWeeklyClasses = useCallback((next: WeeklyClass[]) => {
     setWeeklyClassesState(next.slice(0, MAX_CLASSES));
   }, []);
@@ -543,15 +693,6 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
           else delete copy[sessionId];
           return copy;
         });
-        // Keep a matching subject's attendance count in step, if the student has one.
-        const code = normalizeCode(timetableSession.subjectCode);
-        setSubjects((prev) =>
-          prev.map((sub) =>
-            normalizeCode(sub.code) !== code
-              ? sub
-              : { ...sub, attended: Math.max(0, Math.min(sub.total, sub.attended + (next ? 1 : -1))) }
-          )
-        );
         showToast(
           next
             ? `Attendance recorded for ${timetableSession.subjectCode}`
@@ -837,6 +978,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
         dateLabel: input.date ? formatShortDate(input.date) : '',
         body: input.body,
         postedBy: `Posted by ${displayName}`,
+        ...(userId ? { authorId: userId } : {}),
         actionType: 'pin',
         ...(input.date ? { calendarDate: input.date } : {}),
         calendarChip: input.subject,
@@ -863,6 +1005,143 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [userId, displayName, showToast]
+  );
+
+  const canEditNotice = useCallback(
+    (notice: NoticeItem) => Boolean(userId && notice.authorId === userId),
+    [userId]
+  );
+
+  const updateNotice = useCallback(
+    async (
+      id: string,
+      input: {
+        category: NoticeCategory;
+        subject: SubjectCode;
+        title: string;
+        body: string;
+        date?: string | undefined;
+      }
+    ) => {
+      const target = sharedNotices.find((n) => n.id === id);
+      if (!target || !userId || target.authorId !== userId) {
+        showToast('Only the student who posted this can edit it.');
+        return false;
+      }
+      const labelMap: Record<NoticeCategory, string> = {
+        exam: 'Final Exam',
+        deadline: 'Deadline',
+        dept: 'Departmental',
+      };
+      const { calendarDate: _oldDate, ...rest } = target;
+      const updated: NoticeItem = {
+        ...rest,
+        category: input.category,
+        categoryLabel: labelMap[input.category],
+        subject: input.subject,
+        title: input.title,
+        body: input.body,
+        dateLabel: input.date ? formatShortDate(input.date) : '',
+        calendarChip: input.subject,
+        ...(input.date ? { calendarDate: input.date } : {}),
+      };
+      setSharedNotices((prev) => prev.map((n) => (n.id === id ? updated : n)));
+      sharedEditsRef.current += 1;
+      try {
+        const { error } = await supabase.rpc('edit_shared_notice', {
+          notice_id: id,
+          changes: {
+            title: updated.title,
+            body: updated.body,
+            category: updated.category,
+            categoryLabel: updated.categoryLabel,
+            subject: updated.subject,
+            dateLabel: updated.dateLabel,
+            calendarDate: input.date ?? null,
+            calendarChip: updated.calendarChip ?? null,
+          },
+        });
+        if (error) {
+          console.error(error);
+          throw new Error(
+            error.code === 'PGRST202' || error.code === '42883'
+              ? 'Editing needs a one-time database update: run supabase/migrations/20261223000000_edit_shared_notice.sql.'
+              : error.code === '42501'
+                ? 'Only the student who posted this can edit it.'
+                : "Couldn't save your changes. Please try again."
+          );
+        }
+        showToast('Notice updated');
+        return true;
+      } catch (error) {
+        setSharedNotices((prev) => prev.map((n) => (n.id === id ? target : n)));
+        showToast(error instanceof Error ? error.message : "Couldn't save your changes.");
+        return false;
+      } finally {
+        sharedEditsRef.current += 1;
+      }
+    },
+    [sharedNotices, userId, showToast]
+  );
+
+  const deleteNotice = useCallback(
+    async (id: string) => {
+      const target = sharedNotices.find((n) => n.id === id);
+      if (!target || !userId || target.authorId !== userId) {
+        showToast('Only the student who posted this can delete it.');
+        return false;
+      }
+      setSharedNotices((prev) => prev.filter((n) => n.id !== id));
+      sharedEditsRef.current += 1;
+      try {
+        // The database only lets an author delete their own notices; no row back means nothing was deleted.
+        const { data, error } = await supabase.from('shared_notices').delete().eq('id', id).select('id');
+        if (error || !data || data.length === 0) throw error ?? new Error('Nothing was deleted.');
+        // This student's own pin of the notice goes too.
+        setCalendarEvents((prev) => prev.filter((ev) => ev.id !== `cal-pin-${id}`));
+        setNoticeFlags((prev) => {
+          if (!(id in prev)) return prev;
+          const { [id]: _removed, ...kept } = prev;
+          return kept;
+        });
+        showToast('Notice deleted');
+        return true;
+      } catch (error) {
+        console.error(error);
+        setSharedNotices((prev) => (prev.some((n) => n.id === id) ? prev : [target, ...prev]));
+        showToast("Couldn't delete the notice. Please try again.");
+        return false;
+      } finally {
+        sharedEditsRef.current += 1;
+      }
+    },
+    [sharedNotices, userId, showToast]
+  );
+
+  const deleteCalendarEvent = useCallback(
+    (id: string) => {
+      const target = calendarEvents.find((ev) => ev.id === id);
+      if (!target) return;
+      setCalendarEvents((prev) => prev.filter((ev) => ev.id !== id));
+      if (id.startsWith('cal-pin-')) {
+        // A pinned notice goes back to "Pin to calendar".
+        const noticeId = id.slice('cal-pin-'.length);
+        setNoticeFlags((prev) => {
+          const flags = prev[noticeId];
+          if (!flags?.pinnedToCalendar) return prev;
+          return { ...prev, [noticeId]: { ...flags, pinnedToCalendar: false } };
+        });
+      } else {
+        // An activity added here also put an item on the checklist; take that off too.
+        const date = eventDate(target);
+        setChecklist((prev) => {
+          const at = prev.findIndex((item) => item.date === date && item.title === target.detail);
+          return at === -1 ? prev : prev.filter((_, i) => i !== at);
+        });
+      }
+      showToast('Removed from your calendar');
+    },
+    [calendarEvents, showToast]
   );
 
   const pinNoticeToCalendar = useCallback(
@@ -998,6 +1277,9 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       schedule: todaySchedule,
       weeklyClasses,
       courses,
+      attendanceTracker,
+      attendanceStart,
+      setAttendanceStart,
       resources,
       recentFiles,
       notices,
@@ -1013,6 +1295,10 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       setCourses,
       canDelete,
       addNotice,
+      canEditNotice,
+      updateNotice,
+      deleteNotice,
+      deleteCalendarEvent,
       pinNoticeToCalendar,
       toggleNoticeRsvp,
       addCalendarActivity,
@@ -1038,6 +1324,9 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       todaySchedule,
       weeklyClasses,
       courses,
+      attendanceTracker,
+      attendanceStart,
+      setAttendanceStart,
       resources,
       recentFiles,
       notices,
@@ -1053,6 +1342,10 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       setCourses,
       canDelete,
       addNotice,
+      canEditNotice,
+      updateNotice,
+      deleteNotice,
+      deleteCalendarEvent,
       pinNoticeToCalendar,
       toggleNoticeRsvp,
       addCalendarActivity,
@@ -1070,6 +1363,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   return (
     <ScholarContext.Provider value={value}>
       {children}
+      <LiveAlerts alerts={liveAlerts} onDismiss={dismissAlert} />
       {toastMessage && (
         <div
           role="status"

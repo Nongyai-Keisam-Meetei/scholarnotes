@@ -87,3 +87,52 @@ describe('weekly schedule', () => {
     ).toEqual({ '2026-12-20|a': true });
   });
 });
+
+import { DEFAULT_COURSES, DEFAULT_WEEKLY_CLASSES } from '@/lib/default-timetable';
+import { attendanceByCourse } from '@/lib/weekly-schedule';
+
+describe('attendance by course', () => {
+  const stat = (rows: ReturnType<typeof attendanceByCourse>, code: string) => rows.find((r) => r.code === code)!;
+  const monday = '2026-12-21';
+
+  it('counts a class as held once it has started, and ticks as attended', () => {
+    const rows = attendanceByCourse(
+      DEFAULT_WEEKLY_CLASSES,
+      DEFAULT_COURSES,
+      { [`${monday}|default-0-09:00`]: true },
+      monday,
+      new Date(2026, 11, 21, 11, 30)
+    );
+    expect(stat(rows, 'CH1101')).toMatchObject({ attended: 1, total: 1, name: 'Engineering Chemistry' });
+    expect(stat(rows, 'HS1101')).toMatchObject({ attended: 0, total: 1 });
+    expect(stat(rows, 'PH1101')).toMatchObject({ attended: 0, total: 1 });
+    // The 15:00 lab hasn't started, so it isn't held yet.
+    expect(stat(rows, 'MA1101')).toMatchObject({ attended: 0, total: 0 });
+  });
+
+  it('counts a tick on a class that has not started yet', () => {
+    const rows = attendanceByCourse(
+      DEFAULT_WEEKLY_CLASSES,
+      DEFAULT_COURSES,
+      { [`${monday}|default-0-15:00`]: true },
+      monday,
+      new Date(2026, 11, 21, 8, 0)
+    );
+    // The PH1101/CH1101 lab counts for both courses.
+    expect(stat(rows, 'CH1101')).toMatchObject({ attended: 1, total: 1 });
+    expect(stat(rows, 'PH1101')).toMatchObject({ attended: 1, total: 1 });
+  });
+
+  it('counts every earlier day since the start, and nothing before it', () => {
+    const fromMonday = attendanceByCourse(DEFAULT_WEEKLY_CLASSES, DEFAULT_COURSES, {}, monday, new Date(2026, 11, 22, 20, 0));
+    // Mon CH1101, Mon lab (1), Tue lab (2) = 3 classes held for CH1101.
+    expect(stat(fromMonday, 'CH1101').total).toBe(3);
+    const fromTuesday = attendanceByCourse(DEFAULT_WEEKLY_CLASSES, DEFAULT_COURSES, {}, '2026-12-22', new Date(2026, 11, 22, 20, 0));
+    expect(stat(fromTuesday, 'CH1101').total).toBe(1);
+  });
+
+  it('ignores slots that name no course', () => {
+    const rows = attendanceByCourse(DEFAULT_WEEKLY_CLASSES, DEFAULT_COURSES, {}, monday, new Date(2026, 11, 21, 20, 0));
+    expect(rows.some((r) => r.code === 'LIBRARY')).toBe(false);
+  });
+});

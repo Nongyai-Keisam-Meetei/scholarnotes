@@ -136,3 +136,64 @@ export function sanitizeAttendance(value: unknown, now: Date): Record<string, bo
   }
   return out;
 }
+
+export interface CourseAttendance {
+  code: string;
+  name: string;
+  /** Classes of this course the student marked as attended. */
+  attended: number;
+  /** Classes of this course held so far: every one that has started since tracking began. */
+  total: number;
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Attendance per course, worked out from the timetable and the student's ticks. A class counts
+ * as held once its start time has passed, from `startKey` until now; a tick on a class that
+ * hasn't started yet counts too. A label naming two courses ("PH1101/CH1101 (1)") counts for
+ * both; a label naming none ("Library") counts for no course.
+ */
+export function attendanceByCourse(
+  classes: WeeklyClass[],
+  courses: Course[],
+  attendance: Record<string, boolean>,
+  startKey: string,
+  now: Date
+): CourseAttendance[] {
+  const today = dateKey(now);
+  const nowTime = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+  const byCode = new Map(courses.map((c) => [normalizeCode(c.code), c]));
+  const ordered = [...classes].sort(compareClasses);
+
+  // Every course in the timetable is listed, even before its first class.
+  const stats = new Map<string, CourseAttendance>();
+  for (const c of ordered) {
+    for (const code of codesIn(c.title)) {
+      if (!stats.has(code)) stats.set(code, { code, name: byCode.get(code)?.name || code, attended: 0, total: 0 });
+    }
+  }
+
+  const end = parseKey(today);
+  const cursor = parseKey(startKey);
+  for (let guard = 0; cursor <= end && guard < 400; guard++, cursor.setDate(cursor.getDate() + 1)) {
+    const key = dateKey(cursor);
+    const day = weekdayIndex(cursor);
+    for (const c of ordered) {
+      if (c.day !== day) continue;
+      const ticked = attendance[`${key}|${c.id}`] === true;
+      const held = key < today || c.start <= nowTime;
+      if (!held && !ticked) continue;
+      for (const code of codesIn(c.title)) {
+        const stat = stats.get(code)!;
+        stat.total += 1;
+        if (ticked) stat.attended += 1;
+      }
+    }
+  }
+  return [...stats.values()];
+}
+
+export function isDateKey(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parseKey(value).getTime());
+}

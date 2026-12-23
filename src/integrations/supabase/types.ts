@@ -94,7 +94,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      edit_shared_notice: {
+        Args: { notice_id: string; changes: Json }
+        Returns: undefined
+      }
+      rename_shared_resource: {
+        Args: { resource_id: string; new_title: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

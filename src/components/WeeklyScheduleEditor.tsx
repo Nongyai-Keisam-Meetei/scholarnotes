@@ -25,7 +25,15 @@ const iconButton =
 
 /** Profile section: the student's weekly timetable and course list. Today's classes appear on the dashboard. */
 export function WeeklyScheduleEditor() {
-  const { weeklyClasses, courses, setWeeklyClasses, setCourses, showToast } = useScholar();
+  const {
+    weeklyClasses,
+    courses,
+    setWeeklyClasses,
+    setCourses,
+    attendanceStart,
+    setAttendanceStart,
+    showToast,
+  } = useScholar();
 
   // The class form: adds new classes, or changes one when `editingId` is set.
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -225,6 +233,22 @@ export function WeeklyScheduleEditor() {
           </button>
         </div>
       </form>
+
+      <label className="flex flex-wrap items-center gap-x-3 gap-y-1.5 p-3 rounded border border-light-outline-variant bg-light-surface-container-low">
+        <span className="flex flex-col flex-1 min-w-48">
+          <span className="font-label text-label-md text-light-on-surface">Count attendance from</span>
+          <span className="font-body text-body-sm text-light-on-surface-variant">
+            Every class since this day counts as held. Classes you didn&apos;t mark attended count as missed.
+          </span>
+        </span>
+        <input
+          type="date"
+          value={attendanceStart}
+          max={new Date().toLocaleDateString('en-CA')}
+          onChange={(e) => e.target.value && setAttendanceStart(e.target.value)}
+          className={`${inputClass} w-auto`}
+        />
+      </label>
 
       {/* The week, one row per day */}
       <div className="flex flex-col gap-2">

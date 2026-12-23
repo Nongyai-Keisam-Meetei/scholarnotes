@@ -205,38 +205,31 @@ export const downloadNote = createServerFn({ method: 'POST' })
 
 const MAX_TITLE_LENGTH = 200;
 
-/** Changes the title of a note the caller uploaded. Nothing else in the note can be changed this way. */
+/**
+ * Changes the title of a note the caller uploaded. The database function checks the caller
+ * is the uploader and changes the title only, so no service key is needed.
+ */
 export const renameNote = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) =>
     z.object({ id: z.string().uuid(), title: z.string().trim().min(1).max(MAX_TITLE_LENGTH) }).parse(data)
   )
   .handler(async ({ data, context }) => {
-    const { data: row, error } = await context.supabase
-      .from('shared_resources')
-      .select('uploader_id, item')
-      .eq('id', data.id)
-      .maybeSingle();
-    if (error) return { error: "Couldn't rename the note. Please try again." };
-    if (!row) return { error: 'That note no longer exists.' };
-    if (row.uploader_id !== context.userId) return { error: 'Only the student who uploaded this can rename it.' };
-    if (typeof row.item !== 'object' || row.item === null || Array.isArray(row.item)) {
-      return { error: "Couldn't rename the note. Please try again." };
+    const { error } = await context.supabase.rpc('rename_shared_resource', {
+      resource_id: data.id,
+      new_title: data.title,
+    });
+    if (!error) return { error: null };
+    console.error(error);
+    // 42501: not the uploader (or the note is gone). PGRST202 / 42883: the SQL below hasn't been run yet.
+    if (error.code === '42501') return { error: 'Only the student who uploaded this can rename it.' };
+    if (error.code === 'PGRST202' || error.code === '42883') {
+      return {
+        error:
+          'Renaming needs a one-time database update: run supabase/migrations/20261222000000_rename_shared_resource.sql.',
+      };
     }
-
-    // Students may not edit rows directly, so the change goes through the service role,
-    // after the ownership check above, and touches the title only.
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const { error: updateError } = await supabaseAdmin
-      .from('shared_resources')
-      .update({ item: { ...row.item, title: data.title } })
-      .eq('id', data.id)
-      .eq('uploader_id', context.userId);
-    if (updateError) {
-      console.error(updateError);
-      return { error: "Couldn't rename the note. Please try again." };
-    }
-    return { error: null };
+    return { error: "Couldn't rename the note. Please try again." };
   });
 
 /** Deletes the library entry and, if the caller uploaded it, the file in Drive. */

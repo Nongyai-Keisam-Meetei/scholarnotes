@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { CalendarPlus, Search, X } from 'lucide-react';
+import { CalendarPlus, Search, Trash2, X } from 'lucide-react';
 import { AppShell } from './AppShell';
 import { useScholar } from './ScholarProvider';
 import { dateKey, eventDate, formatDayTitle, monthGrid, parseKey } from '@/lib/dates';
@@ -13,6 +13,7 @@ export function CalendarView() {
     calendarEvents,
     checklist,
     addCalendarActivity,
+    deleteCalendarEvent,
     toggleChecklistItem,
     openSearch,
     displayName,
@@ -344,14 +345,26 @@ export function CalendarView() {
               {selectedEvents.map((ev) => (
                 <div
                   key={ev.id}
-                  className="p-3 rounded border border-light-outline-variant bg-light-surface-container-low flex flex-col gap-0.5"
+                  className="p-3 rounded border border-light-outline-variant bg-light-surface-container-low flex items-start justify-between gap-2"
                 >
-                  <span className="font-mono text-label-sm text-light-secondary uppercase">
-                    {ev.type}
-                  </span>
-                  <span className="font-label text-label-md text-light-on-surface">
-                    {ev.detail}
-                  </span>
+                  <div className="flex flex-col gap-0.5 min-w-0">
+                    <span className="font-mono text-label-sm text-light-secondary uppercase">
+                      {ev.type}
+                    </span>
+                    <span className="font-label text-label-md text-light-on-surface break-words">
+                      {ev.detail}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${ev.detail}`}
+                    onClick={() => {
+                      if (window.confirm(`Remove "${ev.detail}" from your calendar?`)) deleteCalendarEvent(ev.id);
+                    }}
+                    className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant hover:bg-light-error-container hover:text-light-error transition-colors"
+                  >
+                    <Trash2 className="w-4 h-4" aria-hidden="true" />
+                  </button>
                 </div>
               ))}
             </div>

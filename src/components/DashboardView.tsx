@@ -15,15 +15,30 @@ import { SubjectIcon } from './SubjectIcon';
 import { UploadMaterialModal } from './UploadMaterialModal';
 import {
   RecentFile,
-  WEEKLY_STUDY_HOURS,
+  SubjectCode,
+  SubjectIconName,
   triggerFileDownload,
 } from '@/lib/scholar-data';
+import { normalizeCode } from '@/lib/weekly-schedule';
+
+interface TrackerRow {
+  code: string;
+  name: string;
+  attended: number;
+  total: number;
+  icon: SubjectIconName | null;
+  /** The subject-notes page for this row, when there is one. */
+  link: SubjectCode | null;
+  tone: 'pale-sky' | 'icy-blue';
+  bar: string;
+}
 
 export function DashboardView() {
   const {
     subjects,
     schedule,
     weeklyClasses,
+    attendanceTracker,
     recentFiles,
     toggleAttendance,
     openSearch,
@@ -33,12 +48,39 @@ export function DashboardView() {
 
   const [uploadOpen, setUploadOpen] = useState(false);
   const [previewFile, setPreviewFile] = useState<RecentFile | null>(null);
-  const [hoveredDay, setHoveredDay] = useState<number | null>(null);
 
-  const featuredAnalyticsCodes = ['MA1102', 'EE1101', 'EC1102', 'ES1101'];
-  const featuredSubjects = featuredAnalyticsCodes
-    .map((code) => subjects.find((s) => s.code === code))
-    .filter((s): s is NonNullable<typeof s> => Boolean(s));
+  // The attendance tracker follows the weekly timetable once the student has one; before that it
+  // shows the starter subjects.
+  const TRACKER_BARS = ['bg-light-secondary', 'bg-accent', 'bg-icy-blue'];
+  const trackerRows: TrackerRow[] = attendanceTracker
+    ? attendanceTracker.map((course, index) => ({
+        code: course.code,
+        name: course.name,
+        attended: course.attended,
+        total: course.total,
+        icon: null,
+        link: subjects.find((s) => normalizeCode(s.code) === course.code)?.code ?? null,
+        tone: index % 2 === 0 ? 'pale-sky' : 'icy-blue',
+        bar: TRACKER_BARS[index % TRACKER_BARS.length]!,
+      }))
+    : subjects.map((sub) => ({
+        code: sub.code,
+        name: sub.name,
+        attended: sub.attended,
+        total: sub.total,
+        icon: sub.icon,
+        link: sub.code,
+        tone: sub.tone === 'icy-blue' ? 'icy-blue' : 'pale-sky',
+        bar:
+          sub.barColor === 'accent'
+            ? 'bg-accent'
+            : sub.barColor === 'wisteria'
+              ? 'bg-wisteria-blue'
+              : 'bg-light-secondary',
+      }));
+  const breakdownRows = attendanceTracker
+    ? trackerRows
+    : trackerRows.filter((row) => ['MA1102', 'EE1101', 'EC1102', 'ES1101'].includes(row.code));
 
   const scrollToAnalytics = () => {
     const el = document.getElementById('analytics-section');
@@ -253,38 +295,29 @@ export function DashboardView() {
             Class-wise attendance
           </h2>
           <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums">
-            {subjects.length} courses · 80% min
+            {trackerRows.length} courses · 80% min
           </span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
-          {subjects.map((sub) => {
-            const pct = sub.total ? Math.round((sub.attended / sub.total) * 100) : 0;
-            const below = sub.total > 0 && pct < 80;
+          {trackerRows.map((row) => {
+            const pct = row.total ? Math.round((row.attended / row.total) * 100) : 0;
+            const below = row.total > 0 && pct < 80;
             const chipClass = below
               ? 'bg-light-error-container text-light-on-error-container'
-              : sub.tone === 'icy-blue'
+              : row.tone === 'icy-blue'
                 ? 'bg-icy-blue text-light-on-tertiary-container'
                 : 'bg-pale-sky text-light-on-secondary-container';
-            const barClass = below
-              ? 'bg-light-error'
-              : sub.barColor === 'accent'
-                ? 'bg-accent'
-                : sub.barColor === 'wisteria'
-                  ? 'bg-wisteria-blue'
-                  : 'bg-light-secondary';
-
-            return (
-              <Link
-                key={sub.code}
-                to="/subject-notes" search={{ subject: sub.code }}
-                className="bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-secondary rounded p-3 flex flex-col justify-between gap-2 h-full transition-colors duration-100"
-              >
+            const barClass = below ? 'bg-light-error' : row.bar;
+            const cardClass =
+              'bg-light-surface-container-lowest border border-light-outline-variant rounded p-3 flex flex-col justify-between gap-2 h-full transition-colors duration-100';
+            const body = (
+              <>
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className={`inline-flex items-center gap-1 font-mono text-label-sm px-1.5 py-0.5 rounded-sm ${chipClass}`}
                   >
-                    <SubjectIcon name={sub.icon} className="w-3.5 h-3.5" />
-                    {sub.code}
+                    {row.icon && <SubjectIcon name={row.icon} className="w-3.5 h-3.5" />}
+                    {row.code}
                   </span>
                   <span
                     className={`font-mono text-title-md tabular-nums ${
@@ -295,30 +328,49 @@ export function DashboardView() {
                   </span>
                 </div>
                 <h3 className="font-title text-label-md text-light-on-surface truncate">
-                  {sub.name}
+                  {row.name}
                 </h3>
-                <div className="w-full h-1 rounded-sm bg-light-surface-container overflow-hidden">
-                  <div
-                    className={`h-full rounded-sm transition-all duration-200 ${barClass}`}
-                    style={{ width: `${pct}%` }}
-                  />
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 h-1 rounded-sm bg-light-surface-container overflow-hidden">
+                    <div
+                      className={`h-full rounded-sm transition-all duration-200 ${barClass}`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums shrink-0">
+                    {row.attended}/{row.total}
+                  </span>
                 </div>
+              </>
+            );
+            return row.link ? (
+              <Link
+                key={row.code}
+                to="/subject-notes"
+                search={{ subject: row.link }}
+                className={`${cardClass} hover:border-light-secondary`}
+              >
+                {body}
               </Link>
+            ) : (
+              <div key={row.code} className={cardClass}>
+                {body}
+              </div>
             );
           })}
         </div>
       </section>
 
-      {/* Bottom: Full-Width Attendance & Analytics (Side-by-Side) */}
+      {/* Bottom: Full-Width Attendance Breakdown */}
       <section
         id="analytics-section"
-        aria-label="Attendance and study analytics"
+        aria-label="Attendance breakdown"
         className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-6 flex flex-col gap-6"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-light-outline-variant pb-4">
           <div>
             <h2 className="font-headline text-title-lg text-light-on-surface">
-              Attendance &amp; analytics
+              Attendance breakdown
             </h2>
             <p className="font-body text-body-sm text-light-on-surface-variant">
               Minimum 80% required per subject.
@@ -329,41 +381,37 @@ export function DashboardView() {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
-          {/* Left: Subject Attendance Breakdown */}
-          <div className="lg:col-span-6 flex flex-col justify-between gap-4">
-            {featuredSubjects.map((sub) => {
-              const pct = sub.total ? Math.round((sub.attended / sub.total) * 100) : 0;
-              const below = sub.total > 0 && pct < 80;
-              const barClass = below
-                ? 'bg-light-error'
-                : sub.code === 'MA1102'
-                  ? 'bg-light-secondary'
-                  : sub.code === 'EE1101'
-                    ? 'bg-accent'
-                    : 'bg-icy-blue';
-              const textClass = below
-                ? 'text-light-error'
-                : sub.code === 'EC1102'
-                  ? 'text-light-on-surface-variant'
-                  : 'text-light-secondary';
-
+        {breakdownRows.length === 0 ? (
+          <p className="font-body text-body-md text-light-on-surface-variant">
+            Add your weekly schedule in your{' '}
+            <Link to="/profile" className="text-light-secondary hover:underline">
+              profile
+            </Link>{' '}
+            and your attendance will be tracked here.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-4">
+            {breakdownRows.map((row) => {
+              const pct = row.total ? Math.round((row.attended / row.total) * 100) : 0;
+              const below = row.total > 0 && pct < 80;
               return (
-                <div key={sub.code} className="flex flex-col gap-1.5">
+                <div key={row.code} className="flex flex-col gap-1.5 min-w-0">
                   <div className="flex items-center justify-between text-body-sm gap-2">
                     <span className="font-label text-label-md text-light-on-surface truncate">
-                      {sub.code} · {sub.shortName}
+                      {row.code} · {row.name}
                     </span>
                     <span
-                      className={`font-mono text-label-sm tabular-nums shrink-0 ${textClass}`}
+                      className={`font-mono text-label-sm tabular-nums shrink-0 ${
+                        below ? 'text-light-error' : 'text-light-secondary'
+                      }`}
                     >
-                      {pct}% ({sub.attended}/{sub.total})
+                      {pct}% ({row.attended}/{row.total})
                       {below ? ' · Below 80%' : ''}
                     </span>
                   </div>
                   <div className="w-full h-2 rounded-sm bg-light-surface-container overflow-hidden">
                     <div
-                      className={`h-full rounded-sm transition-all duration-200 ${barClass}`}
+                      className={`h-full rounded-sm transition-all duration-200 ${below ? 'bg-light-error' : row.bar}`}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -371,58 +419,7 @@ export function DashboardView() {
               );
             })}
           </div>
-
-          {/* Right: Weekly Study Hours Bar Chart */}
-          <div className="lg:col-span-6 pt-4 border-t lg:pt-0 lg:border-t-0 lg:border-l border-light-outline-variant lg:pl-8 flex flex-col justify-between gap-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-label text-label-md text-light-on-surface">
-                Notes &amp; PDFs opened (hours)
-              </span>
-              <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums">
-                {hoveredDay !== null
-                  ? `${WEEKLY_STUDY_HOURS[hoveredDay]?.label ?? ''}: ${WEEKLY_STUDY_HOURS[hoveredDay]?.hours ?? 0}h`
-                  : '0h this week'}
-              </span>
-            </div>
-            <div className="grid grid-cols-7 gap-3 items-end h-36 pt-2">
-              {WEEKLY_STUDY_HOURS.map((bar, idx) => {
-                const bg =
-                  bar.tone === 'secondary'
-                    ? 'bg-light-secondary'
-                    : bar.tone === 'icy'
-                      ? 'bg-icy-blue'
-                      : bar.tone === 'accent'
-                        ? 'bg-accent'
-                        : 'bg-light-secondary-container';
-                const labelColor =
-                  bar.tone === 'secondary'
-                    ? 'text-light-secondary'
-                    : 'text-light-on-surface-variant';
-                return (
-                  <div
-                    key={bar.label}
-                    onMouseEnter={() => setHoveredDay(idx)}
-                    onMouseLeave={() => setHoveredDay(null)}
-                    className="flex flex-col items-center gap-1.5 h-full justify-end cursor-default"
-                    title={`${bar.label}: ${bar.hours} hours`}
-                  >
-                    <div
-                      className={`w-full rounded-t-sm transition-opacity duration-100 ${bg} ${
-                        hoveredDay !== null && hoveredDay !== idx
-                          ? 'opacity-50'
-                          : 'opacity-100'
-                      }`}
-                      style={{ height: `${bar.percent}%` }}
-                    />
-                    <span className={`font-mono text-label-sm ${labelColor}`}>
-                      {bar.day}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+        )}
       </section>
 
       {/* Upload Modal */}
