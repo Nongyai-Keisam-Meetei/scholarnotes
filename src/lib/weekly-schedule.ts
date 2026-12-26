@@ -38,6 +38,41 @@ export function compareClasses(a: WeeklyClass, b: WeeklyClass): number {
   return a.day - b.day || a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || a.title.localeCompare(b.title);
 }
 
+export interface TimeSlot {
+  start: string;
+  end: string;
+}
+
+/** The distinct start and end times used by a set of classes, earliest first: the choices in the Add class card. */
+export function timeSlots(classes: Pick<WeeklyClass, 'start' | 'end'>[]): TimeSlot[] {
+  const found = new Map<string, TimeSlot>();
+  for (const c of classes) found.set(`${c.start}|${c.end}`, { start: c.start, end: c.end });
+  return [...found.values()].sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end));
+}
+
+export interface SubjectOption {
+  /** What is saved as the class name. */
+  value: string;
+  /** What the dropdown shows. */
+  label: string;
+}
+
+/**
+ * The subjects to choose from when adding a class: every listed course, plus any other name the
+ * timetable already uses (a lab batch such as "PH1101/CH1101 (1)", or "Library").
+ */
+export function subjectOptions(courses: Course[], classes: Pick<WeeklyClass, 'title'>[]): SubjectOption[] {
+  const found = new Map<string, SubjectOption>();
+  for (const c of courses) {
+    found.set(normalizeCode(c.code), { value: c.code, label: c.name ? `${c.code} · ${c.name}` : c.code });
+  }
+  for (const c of classes) {
+    const key = normalizeCode(c.title);
+    if (key && !found.has(key)) found.set(key, { value: c.title, label: c.title });
+  }
+  return [...found.values()].sort((a, b) => a.value.localeCompare(b.value));
+}
+
 /** "CH 1101" and "ch1101" are the same course. */
 export function normalizeCode(code: string): string {
   return code.replace(/\s+/g, '').toUpperCase();

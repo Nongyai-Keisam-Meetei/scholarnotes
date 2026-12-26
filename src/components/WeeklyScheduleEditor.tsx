@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import { ClassDialog, type ClassFields } from './ClassDialog';
 import { useScholar } from './ScholarProvider';
 import { DEFAULT_COURSES, DEFAULT_WEEKLY_CLASSES } from '@/lib/default-timetable';
 import type { WeeklyClass } from '@/lib/scholar-data';
@@ -9,12 +10,10 @@ import {
   MAX_CLASSES,
   MAX_COURSES,
   MAX_COURSE_NAME,
-  MAX_LOCATION,
-  MAX_TITLE,
-  classProblem,
   compareClasses,
   newId,
   normalizeCode,
+  timeSlots,
 } from '@/lib/weekly-schedule';
 
 const inputClass =
@@ -35,85 +34,53 @@ export function WeeklyScheduleEditor() {
     showToast,
   } = useScholar();
 
-  // The class form: adds new classes, or changes one when `editingId` is set.
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [days, setDays] = useState<number[]>([]);
-  const [start, setStart] = useState('09:00');
-  const [end, setEnd] = useState('10:00');
-  const [title, setTitle] = useState('');
-  const [location, setLocation] = useState('');
+  // The Add class card: open for one day, adding a class or changing `editing`.
+  const [dialog, setDialog] = useState<{ day: number; editing: WeeklyClass | null } | null>(null);
 
   // The course form.
   const [courseCode, setCourseCode] = useState('');
   const [courseName, setCourseName] = useState('');
   const [courseFaculty, setCourseFaculty] = useState('');
 
-  const resetForm = () => {
-    setEditingId(null);
-    setDays([]);
-    setTitle('');
-    setLocation('');
-  };
+  // Saves from the card. Returns a message when the class can't be saved, so the card stays open.
+  const saveClass = (fields: ClassFields): string | null => {
+    if (!dialog) return null;
+    const { day, editing } = dialog;
+    const duplicate = weeklyClasses.some(
+      (c) =>
+        c.id !== editing?.id &&
+        c.day === day &&
+        c.start === fields.start &&
+        c.end === fields.end &&
+        c.title.toLowerCase() === fields.title.toLowerCase()
+    );
+    if (duplicate) return `${fields.title} at ${fields.start} – ${fields.end} is already on ${DAY_NAMES[day]}.`;
 
-  const toggleDay = (day: number) => {
-    // A class being changed stays on one day; a new one can be added to several at once.
-    if (editingId) setDays([day]);
-    else setDays((prev) => (prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]));
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const problem = classProblem({ start, end, title });
-    if (problem) return showToast(problem);
-    if (days.length === 0) return showToast('Choose at least one day.');
-    const fields = { start, end, title: title.trim(), location: location.trim() };
-
-    if (editingId) {
-      setWeeklyClasses(
-        weeklyClasses.map((c) => (c.id === editingId ? { ...c, ...fields, day: days[0]! } : c))
-      );
+    if (editing) {
+      setWeeklyClasses(weeklyClasses.map((c) => (c.id === editing.id ? { ...c, ...fields } : c)));
       showToast('Class updated');
     } else {
-      if (weeklyClasses.length + days.length > MAX_CLASSES) {
-        return showToast(`A timetable can hold up to ${MAX_CLASSES} classes.`);
-      }
-      const added: WeeklyClass[] = [...days]
-        .sort((a, b) => a - b)
-        .map((day) => ({ id: newId(), day, ...fields }));
-      setWeeklyClasses([...weeklyClasses, ...added]);
-      showToast(added.length === 1 ? 'Class added' : `Class added on ${added.length} days`);
+      if (weeklyClasses.length >= MAX_CLASSES) return `A timetable can hold up to ${MAX_CLASSES} classes.`;
+      setWeeklyClasses([...weeklyClasses, { id: newId(), day, ...fields }]);
+      showToast(`Class added on ${DAY_NAMES[day]}`);
     }
-    // Keep the times and day, so a run of similar classes is quick to enter.
-    setEditingId(null);
-    setTitle('');
-    setLocation('');
-  };
-
-  const startEditing = (c: WeeklyClass) => {
-    setEditingId(c.id);
-    setDays([c.day]);
-    setStart(c.start);
-    setEnd(c.end);
-    setTitle(c.title);
-    setLocation(c.location);
+    setDialog(null);
+    return null;
   };
 
   const removeClass = (id: string) => {
     setWeeklyClasses(weeklyClasses.filter((c) => c.id !== id));
-    if (editingId === id) resetForm();
   };
 
   const clearAll = () => {
     if (!window.confirm('Remove every class from your weekly schedule?')) return;
     setWeeklyClasses([]);
-    resetForm();
   };
 
   const resetToDefault = () => {
     if (!window.confirm('Replace your weekly schedule and course list with the default Group III timetable?')) return;
     setWeeklyClasses(DEFAULT_WEEKLY_CLASSES);
     setCourses(DEFAULT_COURSES);
-    resetForm();
     showToast('Default timetable restored');
   };
 
@@ -135,104 +102,17 @@ export function WeeklyScheduleEditor() {
   };
 
   const sorted = [...weeklyClasses].sort(compareClasses);
-  // Monday to Friday always show; the weekend only when it has classes.
-  const visibleDays = DAY_NAMES.map((_, day) => day).filter(
-    (day) => day < 5 || sorted.some((c) => c.day === day)
-  );
+  const visibleDays = DAY_NAMES.map((_, day) => day);
+  const commonSlots = timeSlots(DEFAULT_WEEKLY_CLASSES);
 
   return (
     <div className="flex flex-col gap-4 pt-4 border-t border-light-outline-variant">
       <div className="flex flex-col gap-1">
         <h3 className="font-headline text-title-md text-light-on-surface">Weekly schedule</h3>
         <p className="font-body text-body-sm text-light-on-surface-variant">
-          Your Group III timetable is filled in to start with. Change anything that differs for you, and each day&apos;s classes then show up under Today&apos;s schedule on the dashboard.
+          Your Group III timetable is filled in to start with. Use Add class on a day to add one, or edit and remove the ones that differ for you. Each day&apos;s classes then show up under Today&apos;s schedule on the dashboard.
         </p>
       </div>
-
-      <form
-        onSubmit={handleSubmit}
-        aria-label={editingId ? 'Edit class' : 'Add a class'}
-        className="flex flex-col gap-3 p-3.5 rounded border border-light-outline-variant bg-light-surface-container-low"
-      >
-        <fieldset className="flex flex-col gap-1.5">
-          <legend className="font-label text-label-md text-light-on-surface mb-1.5">
-            {editingId ? 'Day' : 'Days'}
-          </legend>
-          <div className="flex flex-wrap gap-1.5">
-            {DAY_SHORT.map((label, day) => {
-              const on = days.includes(day);
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={on}
-                  aria-label={DAY_NAMES[day]}
-                  onClick={() => toggleDay(day)}
-                  className={`px-3 py-1 rounded font-label text-label-md border transition-colors ${
-                    on
-                      ? 'bg-light-secondary text-light-on-secondary border-light-secondary'
-                      : 'bg-light-surface text-light-on-surface border-light-outline-variant hover:bg-light-surface-container'
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-
-        <div className="grid grid-cols-2 sm:grid-cols-[8rem_8rem_minmax(0,1fr)_minmax(0,1fr)] gap-3">
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-label-md text-light-on-surface">Starts</span>
-            <input type="time" value={start} onChange={(e) => setStart(e.target.value)} className={inputClass} required />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-label-md text-light-on-surface">Ends</span>
-            <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} className={inputClass} required />
-          </label>
-          <label className="flex flex-col gap-1 col-span-2 sm:col-span-1">
-            <span className="font-label text-label-md text-light-on-surface">Class</span>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              maxLength={MAX_TITLE}
-              placeholder="e.g. CH1101 or PH1101/CH1101 (1)"
-              className={inputClass}
-            />
-          </label>
-          <label className="flex flex-col gap-1 col-span-2 sm:col-span-1">
-            <span className="font-label text-label-md text-light-on-surface">Room (optional)</span>
-            <input
-              type="text"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              maxLength={MAX_LOCATION}
-              placeholder="e.g. Lecture Hall 16"
-              className={inputClass}
-            />
-          </label>
-        </div>
-
-        <div className="flex flex-wrap justify-end gap-2">
-          {editingId && (
-            <button
-              type="button"
-              onClick={resetForm}
-              className="px-4 py-2 rounded border border-light-outline-variant text-label-lg font-label text-light-on-surface hover:bg-light-surface-container transition-colors"
-            >
-              Cancel
-            </button>
-          )}
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-light-secondary text-light-on-secondary text-label-lg font-label hover:opacity-90 transition-opacity"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            {editingId ? 'Save class' : 'Add class'}
-          </button>
-        </div>
-      </form>
 
       <label className="flex flex-wrap items-center gap-x-3 gap-y-1.5 p-3 rounded border border-light-outline-variant bg-light-surface-container-low">
         <span className="flex flex-col flex-1 min-w-48">
@@ -291,7 +171,7 @@ export function WeeklyScheduleEditor() {
                     <li
                       key={c.id}
                       className={`flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded border bg-light-surface ${
-                        editingId === c.id ? 'border-light-secondary ring-1 ring-light-secondary' : 'border-light-outline-variant'
+                        dialog?.editing?.id === c.id ? 'border-light-secondary ring-1 ring-light-secondary' : 'border-light-outline-variant'
                       }`}
                     >
                       <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums whitespace-nowrap">
@@ -304,7 +184,7 @@ export function WeeklyScheduleEditor() {
                       <button
                         type="button"
                         aria-label={`Edit ${c.title} on ${DAY_NAMES[c.day]}`}
-                        onClick={() => startEditing(c)}
+                        onClick={() => setDialog({ day: c.day, editing: c })}
                         className={iconButton}
                       >
                         <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
@@ -319,6 +199,17 @@ export function WeeklyScheduleEditor() {
                       </button>
                     </li>
                   ))}
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setDialog({ day, editing: null })}
+                      aria-label={`Add class on ${DAY_NAMES[day]}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-dashed border-light-outline text-light-secondary font-label text-label-md hover:border-light-secondary hover:bg-light-secondary-container active:scale-95 transition-[color,background-color,border-color,transform] duration-150"
+                    >
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      Add class
+                    </button>
+                  </li>
                 </ul>
               </div>
             );
@@ -406,6 +297,19 @@ export function WeeklyScheduleEditor() {
           </button>
         </form>
       </div>
+
+      {dialog && (
+        <ClassDialog
+          key={dialog.editing?.id ?? `new-${dialog.day}`}
+          day={dialog.day}
+          editing={dialog.editing}
+          courses={courses}
+          classes={weeklyClasses}
+          commonSlots={commonSlots}
+          onSave={saveClass}
+          onClose={() => setDialog(null)}
+        />
+      )}
     </div>
   );
 }

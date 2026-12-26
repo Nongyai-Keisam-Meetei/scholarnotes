@@ -8,6 +8,8 @@ import {
   sanitizeClasses,
   sanitizeCourses,
   sessionsForDate,
+  subjectOptions,
+  timeSlots,
   weekdayIndex,
 } from '@/lib/weekly-schedule';
 
@@ -134,5 +136,40 @@ describe('attendance by course', () => {
   it('ignores slots that name no course', () => {
     const rows = attendanceByCourse(DEFAULT_WEEKLY_CLASSES, DEFAULT_COURSES, {}, monday, new Date(2026, 11, 21, 20, 0));
     expect(rows.some((r) => r.code === 'LIBRARY')).toBe(false);
+  });
+});
+
+describe('choices in the Add class card', () => {
+  it('lists each start and end time once, earliest first', () => {
+    const classes = [
+      cls({ id: '1', start: '14:00', end: '15:00' }),
+      cls({ id: '2', start: '09:00', end: '10:00' }),
+      cls({ id: '3', day: 2, start: '14:00', end: '15:00' }),
+      cls({ id: '4', start: '09:00', end: '11:00' }),
+    ];
+    expect(timeSlots(classes)).toEqual([
+      { start: '09:00', end: '10:00' },
+      { start: '09:00', end: '11:00' },
+      { start: '14:00', end: '15:00' },
+    ]);
+  });
+
+  it('lists the courses, then any other name the timetable uses, without repeats', () => {
+    const courses: Course[] = [
+      { code: 'ME1101', name: 'Engineering Mechanics', faculty: '' },
+      { code: 'CH1101', name: '', faculty: '' },
+    ];
+    const classes = [
+      cls({ id: '1', title: 'ch 1101' }),
+      cls({ id: '2', title: 'Library' }),
+      cls({ id: '3', title: 'Library' }),
+      cls({ id: '4', title: 'PH1101/CH1101 (1)' }),
+    ];
+    expect(subjectOptions(courses, classes)).toEqual([
+      { value: 'CH1101', label: 'CH1101' },
+      { value: 'ME1101', label: 'ME1101 · Engineering Mechanics' },
+      { value: 'Library', label: 'Library' },
+      { value: 'PH1101/CH1101 (1)', label: 'PH1101/CH1101 (1)' },
+    ].sort((a, b) => a.value.localeCompare(b.value)));
   });
 });
