@@ -4,7 +4,7 @@ import {
   Monitor,
   Radio,
   Sigma,
-  Terminal,
+  CodeXml,
   Zap,
 } from 'lucide-react';
 import type { SubjectIconName } from '@/lib/scholar-data';
@@ -23,7 +23,7 @@ export function SubjectIcon({ name, className = 'w-4 h-4' }: SubjectIconProps) {
     case 'cell_tower':
       return <Radio className={className} aria-hidden="true" />;
     case 'terminal':
-      return <Terminal className={className} aria-hidden="true" />;
+      return <CodeXml className={className} aria-hidden="true" />;
     case 'eco':
       return <Leaf className={className} aria-hidden="true" />;
     case 'computer':

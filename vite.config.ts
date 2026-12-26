@@ -7,7 +7,7 @@ import { nitro } from "nitro/vite";
 
 export default defineConfig(({ command, mode }) => {
   if (command === "serve") {
-    // Make server-only variables from .env (e.g. GEMINI_API_KEY) available to server functions
+    // Make server-only variables from .env (e.g. GOOGLE_CLIENT_SECRET) available to server functions
     // in dev. They are not inlined into the browser bundle; only VITE_* variables are.
     for (const [key, value] of Object.entries(loadEnv(mode, process.cwd(), ""))) {
       process.env[key] ??= value;

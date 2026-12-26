@@ -9,7 +9,6 @@ import {
   FileUp,
   Pencil,
   Search,
-  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { AppShell } from './AppShell';
@@ -64,6 +63,7 @@ export function SubjectNotesView() {
     renameResource,
     canDelete,
     getSubjectFileCount,
+    recordRecentFile,
     showToast,
   } = useScholar();
 
@@ -186,6 +186,7 @@ export function SubjectNotesView() {
 
   // Images open in the in-app viewer and PDFs in Google Drive's viewer. Anything else just shows in the preview pane.
   const handleView = (item: ResourceItem) => {
+    recordRecentFile(item);
     if (item.driveFileId && isImageFile(item.fileName)) {
       setViewingImage(item);
     } else if (item.driveFileId && isPdfFile(item.fileName)) {
@@ -209,6 +210,7 @@ export function SubjectNotesView() {
   };
 
   const handleDownload = (item: ResourceItem) => {
+    recordRecentFile(item);
     if (isImageSet(item)) return handleZip(item);
     if (item.driveFileId) return handleFile(item, 'download');
     const parts = [
@@ -245,16 +247,6 @@ export function SubjectNotesView() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <Link
-              to="/study-guide"
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-100 whitespace-nowrap"
-            >
-              <Sparkles
-                className="w-[18px] h-[18px] text-light-secondary"
-                aria-hidden="true"
-              />
-              <span className="font-label text-label-lg">Study guide</span>
-            </Link>
             <button
               type="button"
               onClick={() => setUploadOpen(true)}
@@ -650,7 +642,7 @@ export function SubjectNotesView() {
                   <ImagePreview
                     key={previewItem.id}
                     item={previewItem}
-                    onOpen={() => setViewingImage(previewItem)}
+                    onOpen={() => handleView(previewItem)}
                   />
                 )}
                 <p className="font-body text-body-md text-light-on-surface leading-relaxed">
@@ -680,14 +672,6 @@ export function SubjectNotesView() {
               </div>
 
               <div className="flex flex-col gap-2 pt-2 shrink-0">
-                <Link
-                  to="/study-guide"
-                  search={{ note: previewItem.id }}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-100 whitespace-nowrap"
-                >
-                  <Sparkles className="w-4 h-4 text-light-secondary" aria-hidden="true" />
-                  <span className="font-label text-label-lg">Create study guide</span>
-                </Link>
                 {previewItem.hasFullPdf && (
                   <Link
                     to="/pdf-viewer"

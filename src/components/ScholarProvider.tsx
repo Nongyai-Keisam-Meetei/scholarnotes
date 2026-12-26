@@ -46,6 +46,7 @@ import {
 } from '@/lib/drive.functions';
 import type { Json } from '@/integrations/supabase/types';
 import { canDeleteResource, toResourceItem, type SharedResourceRow } from '@/lib/shared-resources';
+import { recentEntryFor, withOpened } from '@/lib/recent-files';
 import { LiveAlerts, type LiveAlert } from './LiveAlerts';
 import { DEFAULT_COURSES, DEFAULT_WEEKLY_CLASSES } from '@/lib/default-timetable';
 import {
@@ -106,6 +107,8 @@ interface ScholarContextValue {
     uploader?: string | undefined;
   }) => ResourceItem;
   deleteResource: (id: string) => void;
+  /** Puts a note at the top of the dashboard's recently opened files. */
+  recordRecentFile: (item: ResourceItem) => void;
   /**
    * Uploads a file to Drive and adds it to the library. Several images become one connected
    * note. Returns the new id, or null on failure.
@@ -799,30 +802,16 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
             showToast('Could not share your upload. Check your connection.');
           });
       }
-      setRecentFiles((prev) => [
-        {
-          id: `rf-${Date.now()}`,
-          title: newItem.title,
-          subject: newItem.subject,
-          categoryLabel: badge.label,
-          categoryTone:
-            input.category === 'notes'
-              ? 'secondary'
-              : input.category === 'slides'
-                ? 'slides'
-                : 'neutral',
-          opened: 'Just now',
-          previewMeta: newItem.previewMeta,
-          previewBody: newItem.previewBody,
-          fileName: newItem.fileName,
-        },
-        ...prev.slice(0, 5),
-      ]);
+      setRecentFiles((prev) => withOpened(prev, recentEntryFor(newItem)));
 
       return newItem;
     },
     [userId, displayName, showToast]
   );
+
+  const recordRecentFile = useCallback((item: ResourceItem) => {
+    setRecentFiles((prev) => withOpened(prev, recentEntryFor(item)));
+  }, []);
 
   const uploadResource = useCallback(
     async (input: {
@@ -1294,6 +1283,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       addResource,
       uploadResource,
       deleteResource,
+      recordRecentFile,
       renameResource,
       setWeeklyClasses,
       setCourses,
@@ -1341,6 +1331,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       addResource,
       uploadResource,
       deleteResource,
+      recordRecentFile,
       renameResource,
       setWeeklyClasses,
       setCourses,

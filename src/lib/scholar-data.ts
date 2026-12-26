@@ -104,6 +104,10 @@ export interface ResourceItem {
 
 export interface RecentFile {
   id: string;
+  /** The library note this entry opens. Entries saved before this was stored don't have it. */
+  resourceId?: string | undefined;
+  /** ISO time the file was last opened. */
+  openedAt?: string | undefined;
   title: string;
   subject: SubjectCode;
   categoryLabel: string;

@@ -1,0 +1,443 @@
+diff --git a/src/components/DashboardView.tsx b/src/components/DashboardView.tsx
+index da9b7ad..7dd28a6 100644
+--- a/src/components/DashboardView.tsx
++++ b/src/components/DashboardView.tsx
+@@ -1,4 +1,4 @@
+-import { useState } from 'react';
++import { useMemo, useState } from 'react';
+ import { Link } from '@tanstack/react-router';
+ import {
+   Download,
+@@ -10,16 +10,21 @@ import {
+ } from 'lucide-react';
+ import { AppShell } from './AppShell';
+ import { AttendanceButton } from './AttendanceButton';
++import { ImageViewerModal } from './ImageViewerModal';
+ import { useScholar } from './ScholarProvider';
+ import { SubjectIcon } from './SubjectIcon';
+ import { UploadMaterialModal } from './UploadMaterialModal';
+ import {
+   RecentFile,
++  ResourceItem,
+   SubjectCode,
+   SubjectIconName,
+   triggerFileDownload,
+ } from '@/lib/scholar-data';
+ import { normalizeCode } from '@/lib/weekly-schedule';
++import { downloadSharedZip, getSharedFile, isImageSet, openInDrive } from '@/lib/drive-client';
++import { isImageFile, isPdfFile } from '@/lib/drive-files';
++import { openedLabel, resolveRecent } from '@/lib/recent-files';
+ 
+ interface TrackerRow {
+   code: string;
+@@ -40,6 +45,8 @@ export function DashboardView() {
+     weeklyClasses,
+     attendanceTracker,
+     recentFiles,
++    resources,
++    recordRecentFile,
+     toggleAttendance,
+     openSearch,
+     showToast,
+@@ -48,6 +55,17 @@ export function DashboardView() {
+ 
+   const [uploadOpen, setUploadOpen] = useState(false);
+   const [previewFile, setPreviewFile] = useState<RecentFile | null>(null);
++  const [viewingImage, setViewingImage] = useState<ResourceItem | null>(null);
++
++  // Each recent entry next to the library note it opens. Entries whose note was deleted are left out.
++  const recentRows = useMemo(
++    () =>
++      recentFiles.flatMap((file) => {
++        const item = resolveRecent(file, resources);
++        return item ? [{ file, item }] : [];
++      }),
++    [recentFiles, resources]
++  );
+ 
+   // The attendance tracker follows the weekly timetable once the student has one; before that it
+   // shows the starter subjects.
+@@ -87,12 +105,43 @@ export function DashboardView() {
+     el?.scrollIntoView({ behavior: 'smooth' });
+   };
+ 
++  const handleOpen = (file: RecentFile, item: ResourceItem) => {
++    recordRecentFile(item);
++    if (item.driveFileId && isImageFile(item.fileName)) {
++      setViewingImage(item);
++    } else if (item.driveFileId && isPdfFile(item.fileName)) {
++      showToast(`Opening ${item.fileName}...`);
++      openInDrive(item).catch((error) => {
++        console.error(error);
++        showToast("Couldn't open that file in Google Drive.");
++      });
++    } else {
++      setPreviewFile(file);
++    }
++  };
++
+   const handleDownload = (file: RecentFile) => {
+-    triggerFileDownload(
+-      file.fileName,
+-      `${file.title}\n${file.previewMeta}\n\n${file.previewBody}\n\nExported from Scholar Notes (Fall '26)`
+-    );
+-    showToast(`Downloading ${file.fileName}...`);
++    const item = resolveRecent(file, resources);
++    if (item) recordRecentFile(item);
++    if (item && isImageSet(item)) {
++      showToast(`Preparing ${item.images?.length ?? 0} images as a zip...`);
++      downloadSharedZip(item).catch((error) => {
++        console.error(error);
++        showToast("Couldn't build the zip. Some images may have been deleted.");
++      });
++    } else if (item?.driveFileId) {
++      showToast(`Downloading ${item.fileName}...`);
++      getSharedFile(item, 'download').catch((error) => {
++        console.error(error);
++        showToast("Couldn't get that file. It may have been deleted.");
++      });
++    } else {
++      triggerFileDownload(
++        file.fileName,
++        `${file.title}\n${file.previewMeta}\n\n${file.previewBody}\n\nExported from Scholar Notes (Fall '26)`
++      );
++      showToast(`Downloading ${file.fileName}...`);
++    }
+   };
+ 
+   return (
+@@ -252,23 +301,28 @@ export function DashboardView() {
+           </div>
+ 
+           <div className="flex flex-col divide-y divide-light-outline-variant flex-1">
+-            {recentFiles.map((file) => (
++            {recentRows.length === 0 && (
++              <p className="font-body text-body-sm text-light-on-surface-variant py-2">
++                Nothing opened yet. Files you view or download in the library show up here.
++              </p>
++            )}
++            {recentRows.map(({ file, item }) => (
+               <div
+                 key={file.id}
+                 className="py-3.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+               >
+                 <div className="flex flex-col gap-1 min-w-0">
+                   <h3 className="font-title text-title-md text-light-on-surface truncate">
+-                    {file.title}
++                    {item.title}
+                   </h3>
+                   <p className="font-mono text-label-sm text-light-on-surface-variant tabular-nums truncate">
+-                    {file.subject} · {file.categoryLabel} · {file.opened}
++                    {item.subject} · {item.badgeLabel} · {openedLabel(file)}
+                   </p>
+                 </div>
+                 <div className="inline-flex items-center gap-1.5 shrink-0">
+                   <button
+                     type="button"
+-                    onClick={() => setPreviewFile(file)}
++                    onClick={() => handleOpen(file, item)}
+                     className="px-2.5 py-1 rounded border border-light-outline-variant text-label-md font-label text-light-on-surface hover:bg-light-surface-container transition-colors whitespace-nowrap"
+                   >
+                     View
+@@ -276,7 +330,7 @@ export function DashboardView() {
+                   <button
+                     type="button"
+                     onClick={() => handleDownload(file)}
+-                    aria-label={`Download ${file.title}`}
++                    aria-label={`Download ${item.title}`}
+                     className="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container transition-colors"
+                   >
+                     <Download className="w-4 h-4" aria-hidden="true" />
+@@ -430,6 +484,8 @@ export function DashboardView() {
+       />
+ 
+       {/* Quick Preview Modal */}
++      <ImageViewerModal item={viewingImage} onClose={() => setViewingImage(null)} />
++
+       {previewFile && (
+         <div
+           className="fixed inset-0 z-50 bg-light-inverse-surface/50 flex items-center justify-center p-4"
+diff --git a/src/components/ScholarProvider.tsx b/src/components/ScholarProvider.tsx
+index a8a1852..0bb71ae 100644
+--- a/src/components/ScholarProvider.tsx
++++ b/src/components/ScholarProvider.tsx
+@@ -46,6 +46,7 @@ import {
+ } from '@/lib/drive.functions';
+ import type { Json } from '@/integrations/supabase/types';
+ import { canDeleteResource, toResourceItem, type SharedResourceRow } from '@/lib/shared-resources';
++import { recentEntryFor, withOpened } from '@/lib/recent-files';
+ import { LiveAlerts, type LiveAlert } from './LiveAlerts';
+ import { DEFAULT_COURSES, DEFAULT_WEEKLY_CLASSES } from '@/lib/default-timetable';
+ import {
+@@ -106,6 +107,8 @@ interface ScholarContextValue {
+     uploader?: string | undefined;
+   }) => ResourceItem;
+   deleteResource: (id: string) => void;
++  /** Puts a note at the top of the dashboard's recently opened files. */
++  recordRecentFile: (item: ResourceItem) => void;
+   /**
+    * Uploads a file to Drive and adds it to the library. Several images become one connected
+    * note. Returns the new id, or null on failure.
+@@ -799,31 +802,17 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
+             showToast('Could not share your upload. Check your connection.');
+           });
+       }
+-      setRecentFiles((prev) => [
+-        {
+-          id: `rf-${Date.now()}`,
+-          title: newItem.title,
+-          subject: newItem.subject,
+-          categoryLabel: badge.label,
+-          categoryTone:
+-            input.category === 'notes'
+-              ? 'secondary'
+-              : input.category === 'slides'
+-                ? 'slides'
+-                : 'neutral',
+-          opened: 'Just now',
+-          previewMeta: newItem.previewMeta,
+-          previewBody: newItem.previewBody,
+-          fileName: newItem.fileName,
+-        },
+-        ...prev.slice(0, 5),
+-      ]);
++      setRecentFiles((prev) => withOpened(prev, recentEntryFor(newItem)));
+ 
+       return newItem;
+     },
+     [userId, displayName, showToast]
+   );
+ 
++  const recordRecentFile = useCallback((item: ResourceItem) => {
++    setRecentFiles((prev) => withOpened(prev, recentEntryFor(item)));
++  }, []);
++
+   const uploadResource = useCallback(
+     async (input: {
+       files: File[];
+@@ -1294,6 +1283,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
+       addResource,
+       uploadResource,
+       deleteResource,
++      recordRecentFile,
+       renameResource,
+       setWeeklyClasses,
+       setCourses,
+@@ -1341,6 +1331,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
+       addResource,
+       uploadResource,
+       deleteResource,
++      recordRecentFile,
+       renameResource,
+       setWeeklyClasses,
+       setCourses,
+diff --git a/src/components/SubjectNotesView.tsx b/src/components/SubjectNotesView.tsx
+index ce86acc..7b0e24d 100644
+--- a/src/components/SubjectNotesView.tsx
++++ b/src/components/SubjectNotesView.tsx
+@@ -64,6 +64,7 @@ export function SubjectNotesView() {
+     renameResource,
+     canDelete,
+     getSubjectFileCount,
++    recordRecentFile,
+     showToast,
+   } = useScholar();
+ 
+@@ -186,6 +187,7 @@ export function SubjectNotesView() {
+ 
+   // Images open in the in-app viewer and PDFs in Google Drive's viewer. Anything else just shows in the preview pane.
+   const handleView = (item: ResourceItem) => {
++    recordRecentFile(item);
+     if (item.driveFileId && isImageFile(item.fileName)) {
+       setViewingImage(item);
+     } else if (item.driveFileId && isPdfFile(item.fileName)) {
+@@ -209,6 +211,7 @@ export function SubjectNotesView() {
+   };
+ 
+   const handleDownload = (item: ResourceItem) => {
++    recordRecentFile(item);
+     if (isImageSet(item)) return handleZip(item);
+     if (item.driveFileId) return handleFile(item, 'download');
+     const parts = [
+@@ -650,7 +653,7 @@ export function SubjectNotesView() {
+                   <ImagePreview
+                     key={previewItem.id}
+                     item={previewItem}
+-                    onOpen={() => setViewingImage(previewItem)}
++                    onOpen={() => handleView(previewItem)}
+                   />
+                 )}
+                 <p className="font-body text-body-md text-light-on-surface leading-relaxed">
+diff --git a/src/lib/recent-files.ts b/src/lib/recent-files.ts
+new file mode 100644
+index 0000000..06b99ca
+--- /dev/null
++++ b/src/lib/recent-files.ts
+@@ -0,0 +1,65 @@
++import type { RecentFile, ResourceItem } from '@/lib/scholar-data';
++
++export const MAX_RECENT_FILES = 6;
++
++/** The dashboard entry for a library note, stamped with the moment it was opened. */
++export function recentEntryFor(item: ResourceItem, now: Date = new Date()): RecentFile {
++  return {
++    id: `rf-${item.id}`,
++    resourceId: item.id,
++    title: item.title,
++    subject: item.subject,
++    categoryLabel: item.badgeLabel,
++    categoryTone:
++      item.category === 'notes' ? 'secondary' : item.category === 'slides' ? 'slides' : 'neutral',
++    opened: 'Just now',
++    openedAt: now.toISOString(),
++    previewMeta: item.previewMeta,
++    previewBody: item.previewBody,
++    fileName: item.fileName,
++  };
++}
++
++/** Puts a file at the top of the list. Opening one that is already there moves it up instead of repeating it. */
++export function withOpened(list: RecentFile[], entry: RecentFile): RecentFile[] {
++  const rest = list.filter(
++    (file) => file.id !== entry.id && (!entry.resourceId || file.resourceId !== entry.resourceId)
++  );
++  return [entry, ...rest].slice(0, MAX_RECENT_FILES);
++}
++
++/** The note a recent entry points to. Entries saved before ids were stored are matched by their details. */
++export function resolveRecent(file: RecentFile, resources: ResourceItem[]): ResourceItem | undefined {
++  if (file.resourceId) return resources.find((item) => item.id === file.resourceId);
++  return resources.find(
++    (item) =>
++      item.title === file.title && item.subject === file.subject && item.fileName === file.fileName
++  );
++}
++
++/** When an entry was opened. Older entries have no stamp, but their id holds the time they were added. */
++function openedTime(file: Pick<RecentFile, 'id' | 'openedAt'>): number | null {
++  if (file.openedAt) {
++    const stamp = new Date(file.openedAt).getTime();
++    if (!Number.isNaN(stamp)) return stamp;
++  }
++  const legacy = /^rf-(\d{13})$/.exec(file.id);
++  return legacy ? Number(legacy[1]) : null;
++}
++
++/** "Just now", "5 min ago", "3 h ago", "2 days ago" or a date, instead of a label saved once and never updated. */
++export function openedLabel(
++  file: Pick<RecentFile, 'id' | 'opened' | 'openedAt'>,
++  now: Date = new Date()
++): string {
++  const stamp = openedTime(file);
++  if (stamp === null) return file.opened;
++  const minutes = Math.max(0, Math.floor((now.getTime() - stamp) / 60000));
++  if (minutes < 1) return 'Just now';
++  if (minutes < 60) return `${minutes} min ago`;
++  const hours = Math.floor(minutes / 60);
++  if (hours < 24) return `${hours} h ago`;
++  const days = Math.floor(hours / 24);
++  if (days < 7) return `${days} day${days === 1 ? '' : 's'} ago`;
++  return new Date(stamp).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
++}
+diff --git a/src/lib/scholar-data.ts b/src/lib/scholar-data.ts
+index ad9d7a7..f397661 100644
+--- a/src/lib/scholar-data.ts
++++ b/src/lib/scholar-data.ts
+@@ -104,6 +104,10 @@ export interface ResourceItem {
+ 
+ export interface RecentFile {
+   id: string;
++  /** The library note this entry opens. Entries saved before this was stored don't have it. */
++  resourceId?: string | undefined;
++  /** ISO time the file was last opened. */
++  openedAt?: string | undefined;
+   title: string;
+   subject: SubjectCode;
+   categoryLabel: string;
+diff --git a/src/test/recent-files.test.ts b/src/test/recent-files.test.ts
+new file mode 100644
+index 0000000..2115ace
+--- /dev/null
++++ b/src/test/recent-files.test.ts
+@@ -0,0 +1,81 @@
++import { describe, expect, it } from 'vitest';
++
++import {
++  MAX_RECENT_FILES,
++  openedLabel,
++  recentEntryFor,
++  resolveRecent,
++  withOpened,
++} from '@/lib/recent-files';
++import type { RecentFile, ResourceItem } from '@/lib/scholar-data';
++
++function note(over: Partial<ResourceItem> & { id: string }): ResourceItem {
++  return {
++    subject: 'MA1102',
++    category: 'notes',
++    badgeLabel: 'Class Notes',
++    badgeTone: 'secondary',
++    title: over.id,
++    meta: '',
++    updatedLabel: '',
++    previewMeta: '',
++    previewBody: '',
++    fileName: `${over.id}.pdf`,
++    ...over,
++  };
++}
++
++const NOW = new Date(2026, 11, 26, 12, 0, 0);
++const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString();
++const MIN = 60 * 1000;
++
++describe('recent files list', () => {
++  it('puts the newest file first and moves a reopened one up instead of repeating it', () => {
++    let list: RecentFile[] = [];
++    for (const id of ['a', 'b', 'c']) list = withOpened(list, recentEntryFor(note({ id }), NOW));
++    expect(list.map((f) => f.resourceId)).toEqual(['c', 'b', 'a']);
++    list = withOpened(list, recentEntryFor(note({ id: 'a' }), NOW));
++    expect(list.map((f) => f.resourceId)).toEqual(['a', 'c', 'b']);
++  });
++
++  it('keeps only the latest few', () => {
++    let list: RecentFile[] = [];
++    for (let i = 0; i < 10; i++) list = withOpened(list, recentEntryFor(note({ id: `n${i}` }), NOW));
++    expect(list).toHaveLength(MAX_RECENT_FILES);
++    expect(list[0]!.resourceId).toBe('n9');
++  });
++
++  it('finds the note behind an entry, including entries saved before ids were stored', () => {
++    const items = [note({ id: 'x', title: 'Limits' }), note({ id: 'y', title: 'Series' })];
++    expect(resolveRecent(recentEntryFor(items[1]!, NOW), items)?.id).toBe('y');
++    const legacy: RecentFile = {
++      ...recentEntryFor(items[0]!, NOW),
++      id: 'rf-1766400000000',
++    };
++    delete legacy.resourceId;
++    expect(resolveRecent(legacy, items)?.id).toBe('x');
++    expect(resolveRecent(recentEntryFor(note({ id: 'gone' }), NOW), items)).toBeUndefined();
++  });
++
++  it('turns the opened time into a label that keeps up with the clock', () => {
++    const entry = (openedAt?: string): RecentFile => {
++      const file = recentEntryFor(note({ id: 'a' }), NOW);
++      file.openedAt = openedAt;
++      return file;
++    };
++    expect(openedLabel(entry(ago(20 * 1000)), NOW)).toBe('Just now');
++    expect(openedLabel(entry(ago(5 * MIN)), NOW)).toBe('5 min ago');
++    expect(openedLabel(entry(ago(3 * 60 * MIN)), NOW)).toBe('3 h ago');
++    expect(openedLabel(entry(ago(24 * 60 * MIN)), NOW)).toBe('1 day ago');
++    expect(openedLabel(entry(ago(3 * 24 * 60 * MIN)), NOW)).toBe('3 days ago');
++  });
++
++  it('reads the time of older entries from their id', () => {
++    const legacy = {
++      id: `rf-${NOW.getTime() - 2 * 60 * MIN}`,
++      opened: 'Just now',
++    };
++    expect(openedLabel(legacy, NOW)).toBe('2 h ago');
++    expect(openedLabel({ id: 'custom', opened: 'Yesterday' }, NOW)).toBe('Yesterday');
++  });
++});

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import {
   Download,
@@ -10,16 +10,21 @@ import {
 } from 'lucide-react';
 import { AppShell } from './AppShell';
 import { AttendanceButton } from './AttendanceButton';
+import { ImageViewerModal } from './ImageViewerModal';
 import { useScholar } from './ScholarProvider';
 import { SubjectIcon } from './SubjectIcon';
 import { UploadMaterialModal } from './UploadMaterialModal';
 import {
   RecentFile,
+  ResourceItem,
   SubjectCode,
   SubjectIconName,
   triggerFileDownload,
 } from '@/lib/scholar-data';
 import { normalizeCode } from '@/lib/weekly-schedule';
+import { downloadSharedZip, getSharedFile, isImageSet, openInDrive } from '@/lib/drive-client';
+import { isImageFile, isPdfFile } from '@/lib/drive-files';
+import { openedLabel, resolveRecent } from '@/lib/recent-files';
 
 interface TrackerRow {
   code: string;
@@ -40,6 +45,8 @@ export function DashboardView() {
     weeklyClasses,
     attendanceTracker,
     recentFiles,
+    resources,
+    recordRecentFile,
     toggleAttendance,
     openSearch,
     showToast,
@@ -48,6 +55,17 @@ export function DashboardView() {
 
   const [uploadOpen, setUploadOpen] = useState(false);
   const [previewFile, setPreviewFile] = useState<RecentFile | null>(null);
+  const [viewingImage, setViewingImage] = useState<ResourceItem | null>(null);
+
+  // Each recent entry next to the library note it opens. Entries whose note was deleted are left out.
+  const recentRows = useMemo(
+    () =>
+      recentFiles.flatMap((file) => {
+        const item = resolveRecent(file, resources);
+        return item ? [{ file, item }] : [];
+      }),
+    [recentFiles, resources]
+  );
 
   // The attendance tracker follows the weekly timetable once the student has one; before that it
   // shows the starter subjects.
@@ -87,12 +105,43 @@ export function DashboardView() {
     el?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const handleOpen = (file: RecentFile, item: ResourceItem) => {
+    recordRecentFile(item);
+    if (item.driveFileId && isImageFile(item.fileName)) {
+      setViewingImage(item);
+    } else if (item.driveFileId && isPdfFile(item.fileName)) {
+      showToast(`Opening ${item.fileName}...`);
+      openInDrive(item).catch((error) => {
+        console.error(error);
+        showToast("Couldn't open that file in Google Drive.");
+      });
+    } else {
+      setPreviewFile(file);
+    }
+  };
+
   const handleDownload = (file: RecentFile) => {
-    triggerFileDownload(
-      file.fileName,
-      `${file.title}\n${file.previewMeta}\n\n${file.previewBody}\n\nExported from Scholar Notes (Fall '26)`
-    );
-    showToast(`Downloading ${file.fileName}...`);
+    const item = resolveRecent(file, resources);
+    if (item) recordRecentFile(item);
+    if (item && isImageSet(item)) {
+      showToast(`Preparing ${item.images?.length ?? 0} images as a zip...`);
+      downloadSharedZip(item).catch((error) => {
+        console.error(error);
+        showToast("Couldn't build the zip. Some images may have been deleted.");
+      });
+    } else if (item?.driveFileId) {
+      showToast(`Downloading ${item.fileName}...`);
+      getSharedFile(item, 'download').catch((error) => {
+        console.error(error);
+        showToast("Couldn't get that file. It may have been deleted.");
+      });
+    } else {
+      triggerFileDownload(
+        file.fileName,
+        `${file.title}\n${file.previewMeta}\n\n${file.previewBody}\n\nExported from Scholar Notes (Fall '26)`
+      );
+      showToast(`Downloading ${file.fileName}...`);
+    }
   };
 
   return (
@@ -252,23 +301,28 @@ export function DashboardView() {
           </div>
 
           <div className="flex flex-col divide-y divide-light-outline-variant flex-1">
-            {recentFiles.map((file) => (
+            {recentRows.length === 0 && (
+              <p className="font-body text-body-sm text-light-on-surface-variant py-2">
+                Nothing opened yet. Files you view or download in the library show up here.
+              </p>
+            )}
+            {recentRows.map(({ file, item }) => (
               <div
                 key={file.id}
                 className="py-3.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
               >
                 <div className="flex flex-col gap-1 min-w-0">
                   <h3 className="font-title text-title-md text-light-on-surface truncate">
-                    {file.title}
+                    {item.title}
                   </h3>
                   <p className="font-mono text-label-sm text-light-on-surface-variant tabular-nums truncate">
-                    {file.subject} · {file.categoryLabel} · {file.opened}
+                    {item.subject} · {item.badgeLabel} · {openedLabel(file)}
                   </p>
                 </div>
                 <div className="inline-flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setPreviewFile(file)}
+                    onClick={() => handleOpen(file, item)}
                     className="px-2.5 py-1 rounded border border-light-outline-variant text-label-md font-label text-light-on-surface hover:bg-light-surface-container transition-colors whitespace-nowrap"
                   >
                     View
@@ -276,7 +330,7 @@ export function DashboardView() {
                   <button
                     type="button"
                     onClick={() => handleDownload(file)}
-                    aria-label={`Download ${file.title}`}
+                    aria-label={`Download ${item.title}`}
                     className="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container transition-colors"
                   >
                     <Download className="w-4 h-4" aria-hidden="true" />
@@ -430,6 +484,8 @@ export function DashboardView() {
       />
 
       {/* Quick Preview Modal */}
+      <ImageViewerModal item={viewingImage} onClose={() => setViewingImage(null)} />
+
       {previewFile && (
         <div
           className="fixed inset-0 z-50 bg-light-inverse-surface/50 flex items-center justify-center p-4"

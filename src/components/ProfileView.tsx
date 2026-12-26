@@ -35,7 +35,7 @@ export function ProfileView() {
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-light-outline-variant pb-6">
         <div className="flex flex-col gap-1">
           <p className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-            Student Account · Fall &apos;26
+            Student Account · 1st Year 
           </p>
           <h1 className="font-headline text-headline-lg text-light-on-surface">
             Profile &amp; Preferences

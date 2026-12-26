@@ -283,7 +283,7 @@ export function AuthView() {
                   onClick={() => switchMode('sign-up')}
                   className="font-label text-light-secondary hover:underline"
                 >
-                  Create an account
+                  Create an account (Only NITM students!)
                 </button>
               </>
             ) : (
@@ -302,7 +302,7 @@ export function AuthView() {
         </section>
 
         <p className="text-center font-mono text-label-sm text-light-on-surface-variant">
-          Fall &apos;26 · Collaborative Study Workspace
+          2026 · NIT Manipur Study Workspace
         </p>
       </motion.main>
     </div>
