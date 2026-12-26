@@ -10,6 +10,7 @@ import {
   fileProblem,
   formatSize,
   isImageFile,
+  isPdfFile,
   mimeFor,
 } from './drive-files';
 
@@ -181,6 +182,24 @@ export const discardUploads = createServerFn({ method: 'POST' })
       }
     }
     return { error: null };
+  });
+
+/** Makes a shared PDF viewable in Google Drive and returns the viewer's address. */
+export const viewerLink = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ fileId }).parse(data))
+  .handler(async ({ data }) => {
+    const { driveFileInfo, driveShareByLink } = await import('./drive.server');
+    try {
+      const info = await driveFileInfo(data.fileId);
+      // Only PDFs this app uploaded: nothing else in the owner's Drive can be shared this way.
+      if (!info?.ours || !isPdfFile(info.name)) return { url: null, error: 'File not found.' };
+      await driveShareByLink(data.fileId);
+      return { url: `https://drive.google.com/file/d/${data.fileId}/view`, error: null };
+    } catch (error) {
+      console.error(error);
+      return { url: null, error: "Couldn't open that file in Google Drive." };
+    }
   });
 
 /** One piece of a shared file, starting at byte `start`. */

@@ -79,6 +79,19 @@ export async function driveFileInfo(id: string) {
   };
 }
 
+/**
+ * Lets anyone who has the link view the file, which Drive's own viewer needs: uploads are
+ * otherwise private to the account that owns the folder. Safe to call more than once.
+ */
+export async function driveShareByLink(id: string): Promise<void> {
+  const res = await fetch(`${FILES}/${id}/permissions`, {
+    method: 'POST',
+    headers: { ...(await auth()), 'content-type': 'application/json' },
+    body: JSON.stringify({ role: 'reader', type: 'anyone' }),
+  });
+  if (!res.ok) throw new Error(`Drive sharing failed (${res.status}): ${await res.text()}`);
+}
+
 export async function driveDownload(id: string, start: number, end: number): Promise<ArrayBuffer> {
   const res = await fetch(`${FILES}/${id}?alt=media`, {
     headers: { ...(await auth()), range: `bytes=${start}-${end}` },

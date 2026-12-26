@@ -1,12 +1,45 @@
 import { ACADEMIC_PREFIX } from '@/lib/academic-calendar';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
-import { CalendarPlus, Search, Trash2, X } from 'lucide-react';
+import {
+  CalendarClock,
+  CalendarPlus,
+  FileWarning,
+  FlaskConical,
+  GraduationCap,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { AppShell } from './AppShell';
 import { useScholar } from './ScholarProvider';
 import { dateKey, daysOf, eventEnd, formatDayTitle, monthGrid, parseKey } from '@/lib/dates';
+import type { CalendarEvent } from '@/lib/scholar-data';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** One scheduled item of a day, with a delete button for events the person added themselves. */
+function EventRow({ ev, onDelete }: { ev: CalendarEvent; onDelete: (ev: CalendarEvent) => void }) {
+  return (
+    <div className="p-3 rounded border border-light-outline-variant bg-light-surface-container-low flex items-start justify-between gap-2">
+      <div className="flex flex-col gap-0.5 min-w-0">
+        <span className="font-mono text-label-sm text-light-secondary uppercase">{ev.type}</span>
+        <span className="font-label text-label-md text-light-on-surface break-words">{ev.detail}</span>
+      </div>
+      {!ev.id.startsWith(ACADEMIC_PREFIX) && (
+        <button
+          type="button"
+          aria-label={`Delete ${ev.detail}`}
+          onClick={() => onDelete(ev)}
+          className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant hover:bg-light-error-container hover:text-light-error transition-colors"
+        >
+          <Trash2 className="w-4 h-4" aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+}
 
 export function CalendarView() {
   const {
@@ -37,6 +70,16 @@ export function CalendarView() {
     setView({ year: d.getFullYear(), month: d.getMonth() });
   };
   const [modalOpen, setModalOpen] = useState(false);
+  // On phones the day's details open in a pop-up card instead of a panel at the bottom of the page.
+  const [dayPopupOpen, setDayPopupOpen] = useState(false);
+  useEffect(() => {
+    if (!dayPopupOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDayPopupOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [dayPopupOpen]);
 
   // Add Activity form state
   const [activityType, setActivityType] = useState<
@@ -68,6 +111,18 @@ export function CalendarView() {
   const deadlineCount = upcoming.filter((e) => e.type === 'deadline').length;
   const examCount = upcoming.filter((e) => e.type === 'exam').length;
   const activityCount = upcoming.filter((e) => e.type === 'activity').length;
+
+  const handleDeleteEvent = (ev: CalendarEvent) => {
+    if (window.confirm(`Remove "${ev.detail}" from your calendar?`)) deleteCalendarEvent(ev.id);
+  };
+
+  // Small square tiles for phones; the full cards below show from the sm breakpoint up.
+  const compactTiles = [
+    { label: 'Classes this week', value: 0, Icon: GraduationCap, tone: 'text-light-secondary' },
+    { label: 'Deadlines ahead', value: deadlineCount, Icon: CalendarClock, tone: 'text-light-secondary' },
+    { label: 'Exams', value: examCount, Icon: FileWarning, tone: 'text-light-error' },
+    { label: 'Activities & labs', value: activityCount, Icon: FlaskConical, tone: 'text-light-tertiary' },
+  ];
 
   const handleSaveActivity = (e: React.FormEvent) => {
     e.preventDefault();
@@ -137,10 +192,26 @@ export function CalendarView() {
         </div>
       </header>
 
+      {/* Per-User Summary Strip: small squares on phones */}
+      <section aria-label="User calendar summary" className="flex gap-3 sm:hidden">
+        {compactTiles.map(({ label, value, Icon, tone }) => (
+          <div
+            key={label}
+            role="group"
+            title={label}
+            aria-label={`${label}: ${value}`}
+            className="w-16 h-16 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest flex flex-col items-center justify-center gap-1"
+          >
+            <Icon className={`w-5 h-5 ${tone}`} aria-hidden="true" />
+            <span className={`font-mono text-title-md leading-none tabular-nums ${tone}`}>{value}</span>
+          </div>
+        ))}
+      </section>
+
       {/* Per-User Summary Strip */}
       <section
         aria-label="User calendar summary"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch"
+        className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch"
       >
         <article className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-4 flex flex-col justify-between gap-2 h-full">
           <div className="flex items-center justify-between gap-2">
@@ -274,7 +345,10 @@ export function CalendarView() {
                     <button
                       key={key}
                       type="button"
-                      onClick={() => setSelectedDay(key)}
+                      onClick={() => {
+                        setSelectedDay(key);
+                        setDayPopupOpen(true);
+                      }}
                       className={`min-h-20 p-2 border-r border-b border-light-outline-variant text-left flex flex-col gap-1 transition-colors duration-100 ${
                         isToday
                           ? 'bg-pale-sky'
@@ -334,7 +408,7 @@ export function CalendarView() {
           aria-label="Selected day summary"
           className="lg:col-span-4 bg-light-surface-container-lowest border border-light-outline-variant rounded p-6 flex flex-col gap-5"
         >
-          <div className="border-b border-light-outline-variant pb-4 flex flex-col gap-1">
+          <div className="hidden lg:flex border-b border-light-outline-variant pb-4 flex-col gap-1">
             <span className="font-mono text-label-sm text-light-secondary">
               Day Breakdown
             </span>
@@ -347,36 +421,12 @@ export function CalendarView() {
           </div>
 
           {selectedEvents.length > 0 && (
-            <div className="flex flex-col gap-2">
+            <div className="hidden lg:flex flex-col gap-2">
               <h3 className="font-label text-label-md text-light-on-surface">
                 Scheduled items
               </h3>
               {selectedEvents.map((ev) => (
-                <div
-                  key={ev.id}
-                  className="p-3 rounded border border-light-outline-variant bg-light-surface-container-low flex items-start justify-between gap-2"
-                >
-                  <div className="flex flex-col gap-0.5 min-w-0">
-                    <span className="font-mono text-label-sm text-light-secondary uppercase">
-                      {ev.type}
-                    </span>
-                    <span className="font-label text-label-md text-light-on-surface break-words">
-                      {ev.detail}
-                    </span>
-                  </div>
-                  {!ev.id.startsWith(ACADEMIC_PREFIX) && (
-                    <button
-                      type="button"
-                      aria-label={`Delete ${ev.detail}`}
-                      onClick={() => {
-                        if (window.confirm(`Remove "${ev.detail}" from your calendar?`)) deleteCalendarEvent(ev.id);
-                      }}
-                      className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant hover:bg-light-error-container hover:text-light-error transition-colors"
-                    >
-                      <Trash2 className="w-4 h-4" aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
+                <EventRow key={ev.id} ev={ev} onDelete={handleDeleteEvent} />
               ))}
             </div>
           )}
@@ -415,6 +465,69 @@ export function CalendarView() {
           </div>
         </aside>
       </div>
+
+      {/* Day details pop-up (phones and tablets) */}
+      {dayPopupOpen && (
+        <div
+          className="lg:hidden fixed inset-0 z-50 bg-light-inverse-surface/50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="day-popup-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDayPopupOpen(false);
+          }}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+            className="w-full max-w-sm max-h-[80dvh] overflow-y-auto overscroll-contain bg-light-surface-container-lowest border border-light-outline-variant rounded p-5 flex flex-col gap-4 shadow-lg"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-light-outline-variant pb-3">
+              <div className="flex flex-col gap-1 min-w-0">
+                <span className="font-mono text-label-sm text-light-secondary">Day Breakdown</span>
+                <h2 id="day-popup-title" className="font-headline text-title-lg text-light-on-surface">
+                  {selectedDayTitle}
+                </h2>
+              </div>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setDayPopupOpen(false)}
+                aria-label="Close day details"
+                className="shrink-0 w-8 h-8 rounded border border-light-outline-variant flex items-center justify-center text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low transition-colors"
+              >
+                <X className="w-[18px] h-[18px]" aria-hidden="true" />
+              </button>
+            </div>
+
+            {selectedEvents.length > 0 ? (
+              <div className="flex flex-col gap-2">
+                {selectedEvents.map((ev) => (
+                  <EventRow key={ev.id} ev={ev} onDelete={handleDeleteEvent} />
+                ))}
+              </div>
+            ) : (
+              <p className="font-body text-body-sm text-light-on-surface-variant">
+                {selectedDaySummary}
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setDayPopupOpen(false);
+                setActivityDate(selectedDay);
+                setModalOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-secondary text-light-on-secondary hover:opacity-90 active:scale-[0.98] transition-[opacity,transform] duration-100"
+            >
+              <CalendarPlus className="w-[18px] h-[18px]" aria-hidden="true" />
+              <span className="font-label text-label-lg">Add activity on this day</span>
+            </button>
+          </motion.div>
+        </div>
+      )}
 
       {/* Add Activity Modal */}
       {modalOpen && (

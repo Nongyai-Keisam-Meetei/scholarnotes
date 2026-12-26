@@ -17,7 +17,7 @@ import { useScholar } from './ScholarProvider';
 import { SubjectIcon } from './SubjectIcon';
 import {
   downloadSharedZip,
-  getSharedFile,
+  getSharedFile, openInDrive,
   imagesOf,
   isImageSet,
 } from '@/lib/drive-client';
@@ -184,13 +184,16 @@ export function SubjectNotesView() {
     });
   };
 
-  // Images open in the in-app viewer and PDFs go to the person's own PDF viewer (their
-  // browser's, or an external app). Anything else just shows in the preview pane.
+  // Images open in the in-app viewer and PDFs in Google Drive's viewer. Anything else just shows in the preview pane.
   const handleView = (item: ResourceItem) => {
     if (item.driveFileId && isImageFile(item.fileName)) {
       setViewingImage(item);
     } else if (item.driveFileId && isPdfFile(item.fileName)) {
-      handleFile(item, 'open');
+      showToast(`Opening ${item.fileName}...`);
+      openInDrive(item).catch((error) => {
+        console.error(error);
+        showToast("Couldn't open that file in Google Drive.");
+      });
     } else {
       selectItem(item.id);
     }

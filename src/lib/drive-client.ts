@@ -1,4 +1,4 @@
-import { downloadNote } from './drive.functions';
+import { downloadNote, viewerLink } from './drive.functions';
 import { canOpenInBrowser, mimeFor } from './drive-files';
 import type { SharedImage } from './scholar-data';
 import { buildZip, uniqueZipNames } from './zip';
@@ -26,6 +26,23 @@ export async function fetchSharedFileBlob(
     received += part.byteLength;
   }
   return new Blob(parts, { type });
+}
+
+/** Opens a PDF in Google Drive's viewer (or the Drive app on a phone), without downloading it here. */
+export async function openInDrive(item: SharedFile): Promise<void> {
+  if (!item.driveFileId) throw new Error('This note has no file attached.');
+  // Opened before the await, otherwise popup blockers stop it.
+  const tab = window.open('', '_blank');
+  if (tab) tab.opener = null;
+  try {
+    const { url, error } = await viewerLink({ data: { fileId: item.driveFileId } });
+    if (!url) throw new Error(error ?? "Couldn't open that file.");
+    if (tab) tab.location.href = url;
+    else window.location.assign(url);
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
 }
 
 /**
