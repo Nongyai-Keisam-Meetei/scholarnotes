@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { filterResources, type LibraryFilters } from '@/lib/library-filters';
+import {
+  filterResources,
+  formatUploadedDate,
+  resourceKind,
+  type LibraryFilters,
+} from '@/lib/library-filters';
 import type { ResourceItem } from '@/lib/scholar-data';
 
 const NOW = new Date(2026, 11, 16, 12).getTime();
@@ -55,5 +60,23 @@ describe('library filters', () => {
   it('combines filters', () => {
     expect(ids({ subject: 'CS1101', date: 'month', fileType: 'document' })).toEqual(['cs-doc-recent']);
     expect(ids({ subject: 'MA1102', fileType: 'link' })).toEqual([]);
+  });
+});
+
+describe('card logo and upload date', () => {
+  it('picks the logo from the shelf first, then the file', () => {
+    expect(resourceKind(note({ id: 'a', category: 'books', fileName: 'text.pdf' }))).toBe('book');
+    expect(resourceKind(note({ id: 'b', category: 'slides', fileName: 'week1.pdf' }))).toBe('slides');
+    expect(resourceKind(note({ id: 'c', fileName: 'deck.pptx' }))).toBe('slides');
+    expect(resourceKind(note({ id: 'd', fileName: 'lecture.pdf' }))).toBe('pdf');
+    expect(resourceKind(note({ id: 'e', fileName: 'Screenshot.png' }))).toBe('note');
+    expect(resourceKind(note({ id: 'f', category: 'misc', externalUrl: 'https://visualgo.net' }))).toBe('link');
+    expect(resourceKind(note({ id: 'g', category: 'misc', fileName: 'data.bin' }))).toBe('file');
+  });
+
+  it('shows an upload date only when the note has a real timestamp', () => {
+    expect(formatUploadedDate(note({ id: 'h', updatedAt: '2026-12-23T10:00:00.000Z' }))).toBe('23 Dec 2026');
+    expect(formatUploadedDate(note({ id: 'i' }))).toBeNull();
+    expect(formatUploadedDate(note({ id: 'j', updatedAt: 'not a date' }))).toBeNull();
   });
 });

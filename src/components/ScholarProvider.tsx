@@ -1,3 +1,4 @@
+import { INSTITUTE_EVENTS } from '@/lib/academic-calendar';
 import { applyTheme, parseTheme } from '@/lib/theme';
 import React, {
   createContext,
@@ -1263,6 +1264,9 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   const openSearch = useCallback(() => setSearchOpen(true), []);
   const closeSearch = useCallback(() => setSearchOpen(false), []);
 
+  // Institute dates are built in; only the student's own events are saved.
+  const allCalendarEvents = useMemo(() => [...INSTITUTE_EVENTS, ...calendarEvents], [calendarEvents]);
+
   const value = useMemo<ScholarContextValue>(
     () => ({
       authReady,
@@ -1283,7 +1287,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       resources,
       recentFiles,
       notices,
-      calendarEvents,
+      calendarEvents: allCalendarEvents,
       checklist,
       preferences,
       toggleAttendance,

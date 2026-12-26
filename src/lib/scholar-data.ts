@@ -149,11 +149,15 @@ export interface CalendarEvent {
   id: string;
   /** YYYY-MM-DD */
   date?: string;
+  /** YYYY-MM-DD, set when the event runs over several days. */
+  endDate?: string;
   /** Only on events saved by the old version: day of December 2026. */
   day?: number;
   title: string;
   chipLabel: string;
-  type: 'session' | 'deadline' | 'exam' | 'activity';
+  type: 'session' | 'deadline' | 'exam' | 'activity' | 'holiday';
+  /** A restricted holiday: leave a person may choose, not a day off for all. */
+  optional?: boolean;
   detail: string;
 }
 

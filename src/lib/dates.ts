@@ -27,6 +27,22 @@ export function eventDate(ev: Pick<CalendarEvent, 'date' | 'day'>): string {
   return ev.date ?? `2026-12-${pad(ev.day ?? 1)}`;
 }
 
+/** Every day an event covers: one, unless it has a later `endDate`. */
+export function daysOf(ev: Pick<CalendarEvent, 'date' | 'day' | 'endDate'>): string[] {
+  const days = [eventDate(ev)];
+  const next = parseKey(days[0]!);
+  while (ev.endDate && days[days.length - 1]! < ev.endDate) {
+    next.setDate(next.getDate() + 1);
+    days.push(dateKey(next));
+  }
+  return days;
+}
+
+/** The last day of an event: use it to tell whether the event is over. */
+export function eventEnd(ev: Pick<CalendarEvent, 'date' | 'day' | 'endDate'>): string {
+  return ev.endDate ?? eventDate(ev);
+}
+
 /** Cells for a Sunday-first month grid, padded to whole weeks. `month` is 0-based. */
 export function monthGrid(year: number, month: number) {
   const lead = new Date(year, month, 1).getDay();

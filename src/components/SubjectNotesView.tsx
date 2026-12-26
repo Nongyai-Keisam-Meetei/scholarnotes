@@ -5,6 +5,7 @@ import { useSearch } from '@tanstack/react-router';
 import {
   Download,
   ExternalLink,
+  Eye,
   FileUp,
   Pencil,
   Search,
@@ -14,20 +15,25 @@ import {
 import { AppShell } from './AppShell';
 import { useScholar } from './ScholarProvider';
 import { SubjectIcon } from './SubjectIcon';
-import { downloadSharedZip, getSharedFile, isImageSet } from '@/lib/drive-client';
+import {
+  downloadSharedZip,
+  getSharedFile,
+  imagesOf,
+  isImageSet,
+} from '@/lib/drive-client';
 import { isImageFile, isPdfFile } from '@/lib/drive-files';
+import { FileTypeLogo } from './FileTypeLogo';
+import { ImagePreview, firstImageOf } from './ImagePreview';
 import { ImageViewerModal } from './ImageViewerModal';
 import { RenameNoteModal } from './RenameNoteModal';
 import { UploadMaterialModal } from './UploadMaterialModal';
-import {
-  ResourceItem,
-  SubjectCode,
-  triggerFileDownload,
-} from '@/lib/scholar-data';
+import { ResourceItem, SubjectCode, triggerFileDownload } from '@/lib/scholar-data';
 import {
   DATE_FILTER_OPTIONS,
   FILE_TYPE_OPTIONS,
   filterResources,
+  formatUploadedDate,
+  resourceKind,
   type CategoryFilter,
   type DateFilter,
   type FileTypeFilter,
@@ -36,6 +42,18 @@ import {
 
 const filterSelectClass =
   'w-full min-w-0 px-3 py-2 rounded border border-light-outline-variant bg-light-surface text-body-md text-light-on-surface focus:border-light-secondary focus:outline-none';
+
+// Card actions: they lift on hover, press down on click and show a keyboard focus ring.
+const actionBase =
+  'group/action relative z-10 inline-flex items-center justify-center gap-1.5 rounded border font-label text-label-md whitespace-nowrap cursor-pointer select-none transition-[color,background-color,border-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary/40 motion-reduce:transition-none motion-reduce:transform-none';
+const actionText = `${actionBase} px-3 py-1`;
+const actionIcon = `${actionBase} w-8 h-8 shrink-0`;
+const actionQuiet =
+  'border-light-outline-variant text-light-on-surface hover:border-light-secondary hover:bg-light-secondary-container hover:text-light-secondary';
+const actionPrimary =
+  'border-light-secondary bg-light-secondary text-light-on-secondary hover:opacity-90';
+const iconNudge =
+  'w-3.5 h-3.5 transition-transform duration-150 group-hover/action:scale-110 motion-reduce:transform-none';
 
 export function SubjectNotesView() {
   const search = useSearch({ from: '/_authenticated/subject-notes' });
@@ -46,7 +64,6 @@ export function SubjectNotesView() {
     renameResource,
     canDelete,
     getSubjectFileCount,
-    openSearch,
     showToast,
   } = useScholar();
 
@@ -122,7 +139,6 @@ export function SubjectNotesView() {
   }, [resources, selectedId, activeSubject, filteredResources]);
 
   const filtersActive =
-    activeSubject === 'all' ||
     activeCategory !== 'all' ||
     dateFilter !== 'any' ||
     fileTypeFilter !== 'all' ||
@@ -159,7 +175,9 @@ export function SubjectNotesView() {
   };
 
   const handleFile = (item: ResourceItem, mode: 'open' | 'download') => {
-    showToast(mode === 'open' ? `Opening ${item.fileName}...` : `Downloading ${item.fileName}...`);
+    showToast(
+      mode === 'open' ? `Opening ${item.fileName}...` : `Downloading ${item.fileName}...`
+    );
     getSharedFile(item, mode).catch((error) => {
       console.error(error);
       showToast("Couldn't get that file. It may have been deleted.");
@@ -214,13 +232,10 @@ export function SubjectNotesView() {
 
   return (
     <AppShell activeNav="subject-notes">
-      {/* Page Header & Unified Search */}
+      {/* Page header */}
       <header className="flex flex-col gap-4 border-b border-light-outline-variant pb-6">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
           <div className="flex flex-col gap-1 min-w-0">
-            <p className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-              Open Cohort Repository · Anyone Can Upload
-            </p>
             <h1 className="font-headline text-headline-lg text-light-on-surface">
               Subject Notes &amp; PDF Library
             </h1>
@@ -247,35 +262,111 @@ export function SubjectNotesView() {
             </button>
           </div>
         </div>
+      </header>
 
-        {/* Unified Search Bar (Ctrl + K) */}
-        <button
-          type="button"
-          onClick={openSearch}
-          aria-label="Search everything (Ctrl + K)"
-          className="hidden lg:flex w-full max-w-xl min-w-0 items-center justify-between gap-3 px-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-secondary text-left transition-[color,border-color,box-shadow,transform] duration-150 group hover:shadow-sm focus-visible:border-light-secondary focus-visible:shadow-sm active:scale-[0.985] motion-reduce:transition-none motion-reduce:transform-none"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
+      {/* Search and filters, above the subject cards */}
+      <section aria-label="Search and filters">
+        <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-4 flex flex-col gap-4 shrink-0">
+          <div className="relative">
             <Search
-              className="w-[18px] h-[18px] text-light-secondary shrink-0 transition-transform duration-150 group-hover:scale-110 group-active:scale-90 motion-reduce:transform-none"
+              className="w-[18px] h-[18px] text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
-            <span className="font-body text-body-md text-light-on-surface-variant truncate">
-              Search notes, subjects, notices, calendar...
-            </span>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search class notes, slides, or reference PDFs..."
+              className="w-full pl-9 pr-3 py-2 rounded border border-light-outline-variant bg-light-surface text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-secondary focus:outline-none"
+            />
           </div>
-          <kbd className="hidden sm:inline-flex shrink-0 items-center gap-1 px-2 py-0.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant font-mono text-label-sm text-light-on-surface-variant group-hover:text-light-secondary whitespace-nowrap">
-            Ctrl + K
-          </kbd>
-        </button>
-      </header>
+
+          <div
+            role="tablist"
+            aria-label="Material category"
+            className="flex flex-wrap items-center gap-2"
+          >
+            {categoryTabs.map((tab) => {
+              const selected = activeCategory === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  role="tab"
+                  type="button"
+                  aria-selected={selected}
+                  onClick={() => setActiveCategory(tab.key)}
+                  className={`px-3 py-1.5 rounded border whitespace-nowrap transition-colors duration-100 ${
+                    selected
+                      ? 'border-light-secondary bg-light-secondary-container text-light-secondary'
+                      : 'border-light-outline-variant text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low'
+                  }`}
+                >
+                  <span className="font-label text-label-md">{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Filters: date and file type */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1 min-w-0">
+              <span className="font-label text-label-md text-light-on-surface-variant">
+                Date
+              </span>
+              <select
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value as DateFilter)}
+                className={filterSelectClass}
+              >
+                {DATE_FILTER_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 min-w-0">
+              <span className="font-label text-label-md text-light-on-surface-variant">
+                File type
+              </span>
+              <select
+                value={fileTypeFilter}
+                onChange={(e) => setFileTypeFilter(e.target.value as FileTypeFilter)}
+                className={filterSelectClass}
+              >
+                {FILE_TYPE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span
+              role="status"
+              className="font-mono text-label-sm text-light-on-surface-variant tabular-nums"
+            >
+              {filteredResources.length}{' '}
+              {filteredResources.length === 1 ? 'file' : 'files'} found
+            </span>
+            {filtersActive && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="font-label text-label-md text-light-secondary hover:underline"
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
 
       {/* Subject picker: a swipeable strip on phones, wrapping chips on larger screens */}
       <section aria-label="Subjects" className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
-          <h2 className="font-headline text-title-md text-light-on-surface">
-            Subjects
-          </h2>
+          <h2 className="font-headline text-title-md text-light-on-surface">Subjects</h2>
           <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums">
             {subjects.length} courses
           </span>
@@ -325,9 +416,7 @@ export function SubjectNotesView() {
                 <span className="flex flex-col min-w-0">
                   <span
                     className={`font-mono text-label-sm ${
-                      isActive
-                        ? 'text-light-secondary'
-                        : 'text-light-on-surface-variant'
+                      isActive ? 'text-light-secondary' : 'text-light-on-surface-variant'
                     }`}
                   >
                     {sub.code} · {getSubjectFileCount(sub.code)} files
@@ -349,245 +438,153 @@ export function SubjectNotesView() {
           aria-label="Subject materials"
           className="lg:col-span-7 flex flex-col gap-4 min-w-0"
         >
-          {/* Search + Tabs */}
-          <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-4 flex flex-col gap-4 shrink-0">
-            <div className="relative">
-              <Search
-                className="w-[18px] h-[18px] text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search class notes, slides, or reference PDFs..."
-                className="w-full pl-9 pr-3 py-2 rounded border border-light-outline-variant bg-light-surface text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-secondary focus:outline-none"
-              />
-            </div>
-
-            <div
-              role="tablist"
-              aria-label="Material category"
-              className="flex flex-wrap items-center gap-2"
-            >
-              {categoryTabs.map((tab) => {
-                const selected = activeCategory === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    role="tab"
-                    type="button"
-                    aria-selected={selected}
-                    onClick={() => setActiveCategory(tab.key)}
-                    className={`px-3 py-1.5 rounded border whitespace-nowrap transition-colors duration-100 ${
-                      selected
-                        ? 'border-light-secondary bg-light-secondary-container text-light-secondary'
-                        : 'border-light-outline-variant text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low'
-                    }`}
-                  >
-                    <span className="font-label text-label-md">
-                      {tab.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Filters: subject, date and file type */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label className="flex flex-col gap-1 min-w-0">
-                <span className="font-label text-label-md text-light-on-surface-variant">
-                  Subject
-                </span>
-                <select
-                  value={activeSubject}
-                  onChange={(e) =>
-                    setActiveSubject(e.target.value as SubjectFilter)
-                  }
-                  className={filterSelectClass}
-                >
-                  <option value="all">All subjects</option>
-                  {subjects.map((sub) => (
-                    <option key={sub.code} value={sub.code}>
-                      {sub.code} · {sub.shortName}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex flex-col gap-1 min-w-0">
-                <span className="font-label text-label-md text-light-on-surface-variant">
-                  Date
-                </span>
-                <select
-                  value={dateFilter}
-                  onChange={(e) => setDateFilter(e.target.value as DateFilter)}
-                  className={filterSelectClass}
-                >
-                  {DATE_FILTER_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex flex-col gap-1 min-w-0">
-                <span className="font-label text-label-md text-light-on-surface-variant">
-                  File type
-                </span>
-                <select
-                  value={fileTypeFilter}
-                  onChange={(e) =>
-                    setFileTypeFilter(e.target.value as FileTypeFilter)
-                  }
-                  className={filterSelectClass}
-                >
-                  {FILE_TYPE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span
-                role="status"
-                className="font-mono text-label-sm text-light-on-surface-variant tabular-nums"
-              >
-                {filteredResources.length}{' '}
-                {filteredResources.length === 1 ? 'file' : 'files'} found
-              </span>
-              {filtersActive && (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="font-label text-label-md text-light-secondary hover:underline"
-                >
-                  Clear filters
-                </button>
-              )}
-            </div>
-          </div>
-
           {/* Resource Cards */}
           {filteredResources.length > 0 ? (
             <div className="flex flex-col gap-3">
               {filteredResources.map((item) => {
                 const isSelected = previewItem?.id === item.id;
                 const isMisc = item.category === 'misc';
+                const uploaded = formatUploadedDate(item);
                 return (
                   <motion.article
                     key={item.id}
                     data-fresh={item.id === freshId ? 'true' : undefined}
                     initial={
-                      item.id === freshId
-                        ? { opacity: 0, y: -16, scale: 0.97 }
-                        : false
+                      item.id === freshId ? { opacity: 0, y: -16, scale: 0.97 } : false
                     }
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     transition={{ type: 'spring', stiffness: 320, damping: 24 }}
-                    className={`bg-light-surface-container-lowest border rounded p-4 sm:p-5 flex flex-col gap-4 transition-[border-color,box-shadow] duration-500 ${
+                    onClick={(event) => {
+                      // The buttons on the card do their own thing; so does dragging to select text.
+                      if ((event.target as HTMLElement).closest('[data-card-action]'))
+                        return;
+                      if (window.getSelection()?.toString()) return;
+                      selectItem(item.id);
+                    }}
+                    className={`group relative cursor-pointer border rounded p-4 sm:p-5 flex gap-4 has-[[data-card-select]:focus-visible]:ring-2 has-[[data-card-select]:focus-visible]:ring-light-secondary/50 transition-[border-color,box-shadow,background-color] duration-200 hover:shadow-sm ${
                       item.id === freshId
-                        ? 'border-light-secondary ring-3 ring-light-secondary/25'
+                        ? 'bg-light-surface-container-lowest border-light-secondary ring-3 ring-light-secondary/25'
                         : isSelected
-                          ? 'border-light-secondary'
-                          : 'border-light-outline-variant'
+                          ? 'bg-light-secondary-container/30 border-light-secondary'
+                          : 'bg-light-surface-container-lowest border-light-outline-variant hover:border-light-secondary/60 hover:bg-light-surface-container-low'
                     }`}
                   >
-                    <header className="flex items-start justify-between gap-3 min-w-0">
-                      <div className="flex flex-col gap-1 min-w-0 flex-1">
-                        <h3 className="font-title text-title-md text-light-on-surface line-clamp-2 leading-snug">
-                          {item.title}
-                        </h3>
-                        <p className="font-mono text-body-sm text-light-on-surface-variant truncate">
-                          {item.meta}
-                        </p>
-                      </div>
-                      <span
-                        className={`font-mono text-label-sm px-2 py-0.5 rounded-sm shrink-0 whitespace-nowrap ${badgeStyle(
-                          item.badgeTone
-                        )}`}
-                      >
-                        {item.badgeLabel}
-                      </span>
-                    </header>
-                    <footer className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-3 border-t border-light-outline-variant">
-                      <span className="font-mono text-label-sm text-light-on-surface-variant truncate">
-                        {item.updatedLabel}
-                      </span>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => handleView(item)}
-                          className={`px-3 py-1 rounded text-label-md font-label whitespace-nowrap transition-colors ${
-                            isSelected && !isMisc
-                              ? 'bg-light-secondary text-light-on-secondary'
-                              : 'border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low'
-                          }`}
+                    {/* Logo: PDF, PPT, note, book, link or file; hidden on very narrow phones */}
+                    <div className="hidden min-[420px]:block shrink-0">
+                      <FileTypeLogo kind={resourceKind(item)} />
+                    </div>
+                    <div className="flex flex-col gap-4 min-w-0 flex-1">
+                      <header className="flex items-start justify-between gap-3 min-w-0">
+                        <div className="flex flex-col gap-1 min-w-0 flex-1">
+                          <h3 className="font-title text-title-md text-light-on-surface leading-snug">
+                            {/* A real button so the keyboard can reach it; a click on it bubbles up to the card. */}
+                            <button
+                              type="button"
+                              data-card-select
+                              aria-pressed={isSelected}
+                              className="text-left cursor-pointer focus-visible:outline-none"
+                            >
+                              <span className="line-clamp-2">{item.title}</span>
+                            </button>
+                          </h3>
+                          <p className="font-mono text-body-sm text-light-on-surface-variant truncate">
+                            {item.meta}
+                          </p>
+                        </div>
+                        <span
+                          className={`font-mono text-label-sm px-2 py-0.5 rounded-sm shrink-0 whitespace-nowrap ${badgeStyle(
+                            item.badgeTone
+                          )}`}
                         >
-                          {isMisc ? 'Preview' : 'View'}
-                        </button>
-                        {item.driveFileId ? (
-                          <>
+                          {item.badgeLabel}
+                        </span>
+                      </header>
+                      <footer className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-3 border-t border-light-outline-variant">
+                        <span className="font-mono text-label-sm text-light-on-surface-variant">
+                          {uploaded ? `Uploaded ${uploaded} · ` : ''}
+                          {item.updatedLabel}
+                        </span>
+                        <div
+                          data-card-action
+                          className="flex flex-wrap items-center gap-2 shrink-0"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleView(item)}
+                            className={`${actionText} ${
+                              isSelected && !isMisc ? actionPrimary : actionQuiet
+                            }`}
+                          >
+                            <Eye className={iconNudge} aria-hidden="true" />
+                            {isMisc ? 'Preview' : 'View'}
+                          </button>
+                          {item.driveFileId ? (
                             <button
                               type="button"
                               onClick={() => handleDownload(item)}
-                              className="px-3 py-1 rounded border border-light-outline-variant text-label-md font-label text-light-on-surface hover:bg-light-surface-container-low whitespace-nowrap transition-colors"
+                              className={`${actionText} ${actionQuiet}`}
                             >
+                              <Download className={iconNudge} aria-hidden="true" />
                               {isImageSet(item) ? 'Download zip' : 'Download'}
                             </button>
-                          </>
-                        ) : isMisc ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              showToast(
-                                item.badgeTone === 'youtube'
-                                  ? `Opening ${item.title} playlist...`
-                                  : `Opening ${item.externalUrl || 'study website'}...`
-                              )
-                            }
-                            className={`px-3 py-1 rounded text-label-md font-label whitespace-nowrap transition-colors ${
-                              item.badgeTone === 'youtube'
-                                ? 'bg-light-secondary text-light-on-secondary hover:opacity-90'
-                                : 'border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low'
-                            }`}
-                          >
-                            {item.badgeTone === 'youtube'
-                              ? 'Watch'
-                              : 'Open link'}
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleDownload(item)}
-                            className="px-3 py-1 rounded border border-light-outline-variant text-label-md font-label text-light-on-surface hover:bg-light-surface-container-low whitespace-nowrap transition-colors"
-                          >
-                            Download
-                          </button>
-                        )}
-                        {canDelete(item) && (
-                          <button
-                            type="button"
-                            onClick={() => setRenaming(item)}
-                            aria-label={`Rename ${item.title}`}
-                            className="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant text-light-on-surface-variant hover:bg-light-surface-container-low transition-colors duration-100 shrink-0"
-                          >
-                            <Pencil className="w-4 h-4" aria-hidden="true" />
-                          </button>
-                        )}
-                        {canDelete(item) && (
-                          <button
-                            type="button"
-                            onClick={() => setPendingDelete(item)}
-                            aria-label={`Delete ${item.title}`}
-                            className="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant text-light-error hover:bg-light-error-container transition-colors duration-100 shrink-0"
-                          >
-                            <Trash2 className="w-4 h-4" aria-hidden="true" />
-                          </button>
-                        )}
-                      </div>
-                    </footer>
+                          ) : isMisc ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                showToast(
+                                  item.badgeTone === 'youtube'
+                                    ? `Opening ${item.title} playlist...`
+                                    : `Opening ${item.externalUrl || 'study website'}...`
+                                )
+                              }
+                              className={`${actionText} ${
+                                item.badgeTone === 'youtube' ? actionPrimary : actionQuiet
+                              }`}
+                            >
+                              <ExternalLink className={iconNudge} aria-hidden="true" />
+                              {item.badgeTone === 'youtube' ? 'Watch' : 'Open link'}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleDownload(item)}
+                              className={`${actionText} ${actionQuiet}`}
+                            >
+                              <Download className={iconNudge} aria-hidden="true" />
+                              Download
+                            </button>
+                          )}
+                          {canDelete(item) && (
+                            <button
+                              type="button"
+                              onClick={() => setRenaming(item)}
+                              aria-label={`Rename ${item.title}`}
+                              title="Rename"
+                              className={`${actionIcon} ${actionQuiet}`}
+                            >
+                              <Pencil
+                                className={iconNudge.replace('w-3.5 h-3.5', 'w-4 h-4')}
+                                aria-hidden="true"
+                              />
+                            </button>
+                          )}
+                          {canDelete(item) && (
+                            <button
+                              type="button"
+                              onClick={() => setPendingDelete(item)}
+                              aria-label={`Delete ${item.title}`}
+                              title="Delete"
+                              className={`${actionIcon} border-light-outline-variant text-light-error hover:border-light-error hover:bg-light-error hover:text-light-on-error`}
+                            >
+                              <Trash2
+                                className={iconNudge.replace('w-3.5 h-3.5', 'w-4 h-4')}
+                                aria-hidden="true"
+                              />
+                            </button>
+                          )}
+                        </div>
+                      </footer>
+                    </div>
                   </motion.article>
                 );
               })}
@@ -599,8 +596,8 @@ export function SubjectNotesView() {
                 {activeSubject === 'all' ? 'the library' : activeSubject}
               </p>
               <p className="font-body text-body-sm text-light-on-surface-variant">
-                Try changing the filters or upload a new document to share with
-                your cohort.
+                Try changing the filters or upload a new document to share with your
+                cohort.
               </p>
               <button
                 type="button"
@@ -638,12 +635,21 @@ export function SubjectNotesView() {
               <div className="flex-1 overflow-y-auto scrollbar-thin min-h-44 bg-light-surface-container-low border border-light-outline-variant rounded p-4 sm:p-5 flex flex-col gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-light-outline-variant pb-2 shrink-0">
                   <span className="font-mono text-label-sm text-light-on-surface-variant whitespace-nowrap">
-                    {previewItem.pageLabel || 'Page 1 of 6'}
+                    {firstImageOf(previewItem)
+                      ? `Image 1 of ${imagesOf(previewItem).length}`
+                      : previewItem.pageLabel || 'Page 1 of 6'}
                   </span>
                   <span className="font-mono text-label-sm text-light-on-surface-variant whitespace-nowrap">
                     Public Cohort View
                   </span>
                 </div>
+                {firstImageOf(previewItem) && (
+                  <ImagePreview
+                    key={previewItem.id}
+                    item={previewItem}
+                    onOpen={() => setViewingImage(previewItem)}
+                  />
+                )}
                 <p className="font-body text-body-md text-light-on-surface leading-relaxed">
                   {previewItem.previewBody}
                 </p>
@@ -677,9 +683,7 @@ export function SubjectNotesView() {
                   className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-100 whitespace-nowrap"
                 >
                   <Sparkles className="w-4 h-4 text-light-secondary" aria-hidden="true" />
-                  <span className="font-label text-label-lg">
-                    Create study guide
-                  </span>
+                  <span className="font-label text-label-lg">Create study guide</span>
                 </Link>
                 {previewItem.hasFullPdf && (
                   <Link
@@ -687,9 +691,7 @@ export function SubjectNotesView() {
                     className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-100 whitespace-nowrap"
                   >
                     <ExternalLink className="w-4 h-4" aria-hidden="true" />
-                    <span className="font-label text-label-lg">
-                      Open Full Viewer
-                    </span>
+                    <span className="font-label text-label-lg">Open Full Viewer</span>
                   </Link>
                 )}
                 <button

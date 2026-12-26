@@ -6,12 +6,17 @@ import { buildZip, uniqueZipNames } from './zip';
 type SharedFile = { driveFileId?: string | undefined; fileName: string };
 
 /** Fetches a shared file through our server, piece by piece, and returns it as one blob. */
-export async function fetchSharedFileBlob(item: SharedFile, type: string): Promise<Blob> {
+export async function fetchSharedFileBlob(
+  item: SharedFile,
+  type: string,
+  signal?: AbortSignal
+): Promise<Blob> {
   if (!item.driveFileId) throw new Error('This note has no file attached.');
   const parts: ArrayBuffer[] = [];
   let received = 0;
   let total = 1;
   while (received < total) {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     const res: unknown = await downloadNote({ data: { fileId: item.driveFileId, start: received } });
     if (!(res instanceof Response) || !res.ok) throw new Error("Couldn't fetch that file.");
     total = Number(res.headers.get('x-file-size'));

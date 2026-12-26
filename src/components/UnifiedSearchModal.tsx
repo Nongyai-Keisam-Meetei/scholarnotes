@@ -129,7 +129,8 @@ export function UnifiedSearchModal() {
         scope: 'calendar',
         title: ev.detail,
         subtitle: `Calendar · ${ev.title}`,
-        badge: ev.type === 'exam' ? 'Exam' : ev.type === 'deadline' ? 'Due' : 'Event',
+        badge:
+          ev.type === 'holiday' ? 'Holiday' : ev.type === 'exam' ? 'Exam' : ev.type === 'deadline' ? 'Due' : 'Event',
         badgeClass:
           ev.type === 'exam'
             ? 'bg-light-error-container text-light-on-error-container'

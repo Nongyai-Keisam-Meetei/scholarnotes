@@ -1,3 +1,4 @@
+import { isTeachingDay } from './academic-calendar';
 import { dateKey, parseKey } from './dates';
 import type { Course, ScheduleSession, WeeklyClass } from './scholar-data';
 
@@ -60,6 +61,7 @@ export function sessionsForDate(
   attendance: Record<string, boolean>
 ): ScheduleSession[] {
   const key = dateKey(date);
+  if (!isTeachingDay(key)) return [];
   const day = weekdayIndex(date);
   const byCode = new Map(courses.map((c) => [normalizeCode(c.code), c]));
   return classes
@@ -182,7 +184,7 @@ export function attendanceByCourse(
     for (const c of ordered) {
       if (c.day !== day) continue;
       const ticked = attendance[`${key}|${c.id}`] === true;
-      const held = key < today || c.start <= nowTime;
+      const held = isTeachingDay(key) && (key < today || c.start <= nowTime);
       if (!held && !ticked) continue;
       for (const code of codesIn(c.title)) {
         const stat = stats.get(code)!;
@@ -197,3 +199,4 @@ export function attendanceByCourse(
 export function isDateKey(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parseKey(value).getTime());
 }
+  

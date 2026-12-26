@@ -1,9 +1,10 @@
+import { ACADEMIC_PREFIX } from '@/lib/academic-calendar';
 import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { CalendarPlus, Search, Trash2, X } from 'lucide-react';
 import { AppShell } from './AppShell';
 import { useScholar } from './ScholarProvider';
-import { dateKey, eventDate, formatDayTitle, monthGrid, parseKey } from '@/lib/dates';
+import { dateKey, daysOf, eventEnd, formatDayTitle, monthGrid, parseKey } from '@/lib/dates';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -47,10 +48,11 @@ export function CalendarView() {
   const eventsByDay = useMemo(() => {
     const map = new Map<string, typeof calendarEvents>();
     for (const ev of calendarEvents) {
-      const key = eventDate(ev);
-      const list = map.get(key) || [];
-      list.push(ev);
-      map.set(key, list);
+      for (const key of daysOf(ev)) {
+        const list = map.get(key) || [];
+        list.push(ev);
+        map.set(key, list);
+      }
     }
     return map;
   }, [calendarEvents]);
@@ -62,7 +64,7 @@ export function CalendarView() {
       ? selectedEvents.map((e) => e.detail).join(' · ')
       : 'No scheduled exams or deadlines. Open for self-study.';
 
-  const upcoming = calendarEvents.filter((e) => eventDate(e) >= today);
+  const upcoming = calendarEvents.filter((e) => eventEnd(e) >= today);
   const deadlineCount = upcoming.filter((e) => e.type === 'deadline').length;
   const examCount = upcoming.filter((e) => e.type === 'exam').length;
   const activityCount = upcoming.filter((e) => e.type === 'activity').length;
@@ -169,7 +171,7 @@ export function CalendarView() {
         <article className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-4 flex flex-col justify-between gap-2 h-full">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-md text-light-on-surface-variant">
-              Final exams
+              Exams
             </span>
             <span className="font-mono text-headline-md text-light-error tabular-nums">
               {examCount}
@@ -233,6 +235,9 @@ export function CalendarView() {
               <span className="inline-flex items-center gap-1.5 font-mono text-label-sm text-light-on-surface-variant">
                 <span className="w-2 h-2 rounded-full bg-icy-blue" /> Activity
               </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-success" /> Holiday
+              </span>
             </div>
           </div>
 
@@ -291,7 +296,11 @@ export function CalendarView() {
                       </span>
                       {dayEvents.slice(0, 2).map((ev) => {
                         const chipClass =
-                          ev.type === 'session'
+                          ev.type === 'holiday'
+                            ? ev.optional
+                              ? 'border border-light-outline-variant text-light-on-surface-variant'
+                              : 'bg-success text-white'
+                            : ev.type === 'session'
                             ? 'bg-light-secondary text-light-on-secondary'
                             : ev.type === 'exam'
                               ? 'bg-light-error-container text-light-on-error-container'
@@ -355,16 +364,18 @@ export function CalendarView() {
                       {ev.detail}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${ev.detail}`}
-                    onClick={() => {
-                      if (window.confirm(`Remove "${ev.detail}" from your calendar?`)) deleteCalendarEvent(ev.id);
-                    }}
-                    className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant hover:bg-light-error-container hover:text-light-error transition-colors"
-                  >
-                    <Trash2 className="w-4 h-4" aria-hidden="true" />
-                  </button>
+                  {!ev.id.startsWith(ACADEMIC_PREFIX) && (
+                    <button
+                      type="button"
+                      aria-label={`Delete ${ev.detail}`}
+                      onClick={() => {
+                        if (window.confirm(`Remove "${ev.detail}" from your calendar?`)) deleteCalendarEvent(ev.id);
+                      }}
+                      className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant hover:bg-light-error-container hover:text-light-error transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

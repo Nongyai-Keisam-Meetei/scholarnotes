@@ -1,5 +1,5 @@
 import { Logo } from './Logo';
-import { dateKey, eventDate, formatShortDate } from '@/lib/dates';
+import { dateKey, eventDate, eventEnd, formatShortDate } from '@/lib/dates';
 import { Link } from '@tanstack/react-router';
 import { useNavigate } from '@tanstack/react-router';
 import { motion } from 'motion/react';
@@ -417,7 +417,7 @@ function DueSoon() {
   const { calendarEvents } = useScholar();
   const today = dateKey(new Date());
   const items = calendarEvents
-    .filter((ev) => ev.type !== 'session' && eventDate(ev) >= today)
+    .filter((ev) => ev.type !== 'session' && ev.type !== 'holiday' && eventEnd(ev) >= today)
     .sort((a, b) => eventDate(a).localeCompare(eventDate(b)))
     .slice(0, 2);
   if (items.length === 0)
@@ -438,7 +438,7 @@ function DueSoon() {
             {ev.detail}
           </span>
           <span className="font-mono text-label-sm text-light-secondary">
-            {eventDate(ev) === today ? 'Today' : formatShortDate(eventDate(ev))}
+            {eventDate(ev) <= today ? 'Today' : formatShortDate(eventDate(ev))}
           </span>
         </Link>
       ))}

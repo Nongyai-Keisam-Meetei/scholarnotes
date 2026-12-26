@@ -44,9 +44,7 @@ const EXTENSION_TYPES: Record<string, FileType> = {
 };
 
 /** A note that points at a website or video is a link, whatever its saved file name is. */
-export function resourceFileType(
-  item: Pick<ResourceItem, 'fileName' | 'externalUrl'>
-): FileType {
+export function resourceFileType(item: Pick<ResourceItem, 'fileName' | 'externalUrl'>): FileType {
   if (item.externalUrl) return 'link';
   const extension = item.fileName.split('.').pop()?.toLowerCase() ?? '';
   return EXTENSION_TYPES[extension] ?? 'other';
@@ -118,4 +116,31 @@ export function filterResources(
         item.meta.toLowerCase().includes(q) ||
         item.badgeLabel.toLowerCase().includes(q))
   );
+}
+
+export type ResourceKind = 'book' | 'slides' | 'pdf' | 'note' | 'link' | 'file';
+
+/**
+ * Which logo a note gets in the library. The shelf it was filed under wins for books and
+ * slides, then the file itself decides (PDF), and everything else a student typed or
+ * photographed is a note.
+ */
+export function resourceKind(
+  item: Pick<ResourceItem, 'category' | 'fileName' | 'externalUrl'>
+): ResourceKind {
+  if (item.category === 'books') return 'book';
+  const type = resourceFileType(item);
+  if (item.category === 'slides' || type === 'slides') return 'slides';
+  if (type === 'pdf') return 'pdf';
+  if (type === 'link') return 'link';
+  if (item.category === 'notes' || type === 'image' || type === 'document') return 'note';
+  return 'file';
+}
+
+/** The day a shared note was uploaded, like "23 Dec 2026". Null for starter notes without a real timestamp. */
+export function formatUploadedDate(item: Pick<ResourceItem, 'updatedAt'>): string | null {
+  if (!item.updatedAt) return null;
+  const stamp = new Date(item.updatedAt);
+  if (Number.isNaN(stamp.getTime())) return null;
+  return stamp.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
