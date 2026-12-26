@@ -1,1 +1,5 @@
 project_id = "scholar-notes"
+
+# The push function checks its own shared secret instead of a user token.
+[functions.push]
+verify_jwt = false

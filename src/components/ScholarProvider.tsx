@@ -47,6 +47,7 @@ import {
 import type { Json } from '@/integrations/supabase/types';
 import { canDeleteResource, toResourceItem, type SharedResourceRow } from '@/lib/shared-resources';
 import { recentEntryFor, withOpened } from '@/lib/recent-files';
+import { disablePush, syncPush } from '@/lib/push';
 import { LiveAlerts, type LiveAlert } from './LiveAlerts';
 import { DEFAULT_COURSES, DEFAULT_WEEKLY_CLASSES } from '@/lib/default-timetable';
 import {
@@ -95,6 +96,8 @@ interface ScholarContextValue {
 
   // Actions
   toggleAttendance: (sessionId: string) => void;
+  /** Marks today's class as not having happened, or undoes that. */
+  toggleClassNotHeld: (sessionId: string) => void;
   addResource: (input: {
     subject: SubjectCode;
     category: ResourceCategory;
@@ -206,6 +209,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   const [courses, setCoursesState] = useState<Course[]>([]);
   // Which of the timetable's classes were attended, keyed `YYYY-MM-DD|classId`.
   const [attendanceLog, setAttendanceLog] = useState<Record<string, boolean>>({});
+  // Timetable classes that didn't happen on a given day, keyed like attendanceLog.
+  const [notHeldLog, setNotHeldLog] = useState<Record<string, boolean>>({});
   // The first day attendance is counted from; classes before it aren't held against the student.
   const [attendanceStart, setAttendanceStartState] = useState(() => dateKey(new Date()));
   // The current time, refreshed every minute, so the dashboard rolls over at midnight and
@@ -339,6 +344,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       setWeeklyClassesState([]);
       setCoursesState([]);
       setAttendanceLog({});
+      setNotHeldLog({});
       setAttendanceStartState(dateKey(new Date()));
       setSharedResources([]);
       setRecentFiles(INITIAL_RECENT_FILES);
@@ -395,6 +401,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(ws['courses'])) setCoursesState(sanitizeCourses(ws['courses']));
         else setCoursesState(DEFAULT_COURSES);
         setAttendanceLog(sanitizeAttendance(ws['attendanceLog'], new Date()));
+        setNotHeldLog(sanitizeAttendance(ws['notHeldLog'], new Date()));
         if (isDateKey(ws['attendanceStart'])) setAttendanceStartState(ws['attendanceStart']);
         else startDefaulted = true;
         if (Array.isArray(ws['recentFiles']))
@@ -433,6 +440,10 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     };
   }, [userId]);
 
+  useEffect(() => {
+    if (userId) syncPush().catch(console.error);
+  }, [userId]);
+
   // Save the workspace to the student's account right after each change, one write at a time.
   useEffect(() => {
     if (
@@ -452,6 +463,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       weeklyClasses,
       courses,
       attendanceLog,
+      notHeldLog,
       attendanceStart,
       recentFiles,
       noticeFlags,
@@ -474,6 +486,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     weeklyClasses,
     courses,
     attendanceLog,
+    notHeldLog,
     attendanceStart,
     recentFiles,
     noticeFlags,
@@ -647,6 +660,11 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(async () => {
     await queryClient.cancelQueries();
     queryClient.clear();
+    // Don't let a slow or missing network hold up signing out.
+    await Promise.race([
+      disablePush().catch(console.error),
+      new Promise((resolve) => setTimeout(resolve, 3000)),
+    ]);
     await supabase.auth.signOut();
   }, [queryClient]);
 
@@ -654,18 +672,18 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   const todaySchedule = useMemo(
     () =>
       weeklyClasses.length > 0
-        ? sessionsForDate(weeklyClasses, courses, parseKey(todayKey), attendanceLog)
+        ? sessionsForDate(weeklyClasses, courses, parseKey(todayKey), attendanceLog, notHeldLog)
         : schedule,
-    [weeklyClasses, courses, todayKey, attendanceLog, schedule]
+    [weeklyClasses, courses, todayKey, attendanceLog, notHeldLog, schedule]
   );
 
   // Attendance per course, counted from the timetable. Null until the student has one.
   const attendanceTracker = useMemo<CourseAttendance[] | null>(
     () =>
       weeklyClasses.length > 0
-        ? attendanceByCourse(weeklyClasses, courses, attendanceLog, attendanceStart, now)
+        ? attendanceByCourse(weeklyClasses, courses, attendanceLog, attendanceStart, now, notHeldLog)
         : null,
-    [weeklyClasses, courses, attendanceLog, attendanceStart, now]
+    [weeklyClasses, courses, attendanceLog, notHeldLog, attendanceStart, now]
   );
 
   const setAttendanceStart = useCallback(
@@ -728,6 +746,34 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       );
     },
     [todaySchedule, attendanceLog, showToast]
+  );
+
+  const toggleClassNotHeld = useCallback(
+    (sessionId: string) => {
+      const session = todaySchedule.find((s) => s.id === sessionId);
+      if (!session || !sessionId.includes('|')) return;
+      const next = !notHeldLog[sessionId];
+      setNotHeldLog((prev) => {
+        const copy = { ...prev };
+        if (next) copy[sessionId] = true;
+        else delete copy[sessionId];
+        return copy;
+      });
+      // A class that didn't happen can't also have been attended.
+      if (next) {
+        setAttendanceLog((prev) => {
+          const copy = { ...prev };
+          delete copy[sessionId];
+          return copy;
+        });
+      }
+      showToast(
+        next
+          ? `${session.subjectCode} won't count towards attendance today`
+          : `${session.subjectCode} counts towards attendance again`
+      );
+    },
+    [todaySchedule, notHeldLog, showToast]
   );
 
   const addResource = useCallback(
@@ -1280,6 +1326,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       checklist,
       preferences,
       toggleAttendance,
+      toggleClassNotHeld,
       addResource,
       uploadResource,
       deleteResource,
@@ -1328,6 +1375,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       checklist,
       preferences,
       toggleAttendance,
+      toggleClassNotHeld,
       addResource,
       uploadResource,
       deleteResource,

@@ -42,6 +42,8 @@ export interface ScheduleSession {
   location: string;
   instructor: string;
   attended: boolean;
+  /** The student marked this day's class as not having happened. */
+  notHeld?: boolean;
 }
 
 /** One class in a student's weekly timetable. It repeats every week on `day`. */

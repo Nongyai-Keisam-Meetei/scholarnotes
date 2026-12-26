@@ -93,7 +93,8 @@ export function sessionsForDate(
   classes: WeeklyClass[],
   courses: Course[],
   date: Date,
-  attendance: Record<string, boolean>
+  attendance: Record<string, boolean>,
+  notHeld: Record<string, boolean> = {}
 ): ScheduleSession[] {
   const key = dateKey(date);
   if (!isTeachingDay(key)) return [];
@@ -116,6 +117,7 @@ export function sessionsForDate(
         location: c.location,
         instructor: unique(matched.map((m) => m.faculty)).join(', '),
         attended: attendance[id] === true,
+        notHeld: notHeld[id] === true,
       };
     });
 }
@@ -196,7 +198,8 @@ export function attendanceByCourse(
   courses: Course[],
   attendance: Record<string, boolean>,
   startKey: string,
-  now: Date
+  now: Date,
+  notHeld: Record<string, boolean> = {}
 ): CourseAttendance[] {
   const today = dateKey(now);
   const nowTime = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
@@ -218,6 +221,8 @@ export function attendanceByCourse(
     const day = weekdayIndex(cursor);
     for (const c of ordered) {
       if (c.day !== day) continue;
+      // A class that didn't happen counts neither as held nor as attended.
+      if (notHeld[`${key}|${c.id}`] === true) continue;
       const ticked = attendance[`${key}|${c.id}`] === true;
       const held = isTeachingDay(key) && (key < today || c.start <= nowTime);
       if (!held && !ticked) continue;

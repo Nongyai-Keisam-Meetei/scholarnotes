@@ -173,3 +173,20 @@ describe('choices in the Add class card', () => {
     ].sort((a, b) => a.value.localeCompare(b.value)));
   });
 });
+
+describe('classes that did not happen', () => {
+  // Monday 4 January 2027 is a teaching day.
+  const classes = [{ id: 'a', day: 0, start: '09:00', end: '10:00', title: 'CS1101', location: '' }];
+  const key = '2027-01-04|a';
+  const now = new Date(2027, 0, 4, 12, 0);
+
+  it('are left out of the totals, even if ticked', () => {
+    const [course] = attendanceByCourse(classes, [], { [key]: true }, '2027-01-04', now, { [key]: true });
+    expect(course).toMatchObject({ attended: 0, total: 0 });
+  });
+
+  it('are flagged on the day schedule', () => {
+    const [session] = sessionsForDate(classes, [], new Date(2027, 0, 4), {}, { [key]: true });
+    expect(session?.notHeld).toBe(true);
+  });
+});

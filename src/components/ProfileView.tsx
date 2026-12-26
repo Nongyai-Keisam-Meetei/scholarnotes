@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useNavigate } from '@tanstack/react-router';
 import { LogOut } from 'lucide-react';
 import { AppShell } from './AppShell';
+import { PushSetting } from './PushSetting';
 import { useScholar } from './ScholarProvider';
 import { WeeklyScheduleEditor } from './WeeklyScheduleEditor';
 import type { ThemeName } from '@/lib/theme';
@@ -180,6 +181,7 @@ export function ProfileView() {
             <h3 className="font-headline text-title-md text-light-on-surface">
               Workspace preferences
             </h3>
+            <PushSetting />
             <label className="flex items-center justify-between gap-4 p-3 rounded border border-light-outline-variant bg-light-surface cursor-pointer hover:bg-light-surface-container-low transition-colors">
               <div>
                 <div className="font-label text-label-lg text-light-on-surface">

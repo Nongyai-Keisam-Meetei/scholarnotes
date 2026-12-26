@@ -48,6 +48,7 @@ export function DashboardView() {
     resources,
     recordRecentFile,
     toggleAttendance,
+    toggleClassNotHeld,
     openSearch,
     showToast,
     firstName,
@@ -269,10 +270,33 @@ export function DashboardView() {
                   )}
                 </div>
 
-                <AttendanceButton
-                  attended={session.attended}
-                  onToggle={() => toggleAttendance(session.id)}
-                />
+                <div className="flex flex-col items-center gap-1">
+                  {session.notHeld ? (
+                    <span className="inline-flex items-center justify-center w-[8.5rem] px-2 py-1.5 rounded-sm border border-dashed border-light-outline-variant font-label text-label-md text-light-on-surface-variant whitespace-nowrap">
+                      No class
+                    </span>
+                  ) : (
+                    <AttendanceButton
+                      attended={session.attended}
+                      onToggle={() => toggleAttendance(session.id)}
+                    />
+                  )}
+                  {/* Only timetable classes can be marked, and it is rarely needed: a small text link. */}
+                  {session.id.includes('|') && (
+                    <button
+                      type="button"
+                      onClick={() => toggleClassNotHeld(session.id)}
+                      aria-label={
+                        session.notHeld
+                          ? `Undo: ${session.subjectCode} did happen today`
+                          : `${session.subjectCode} class did not happen today`
+                      }
+                      className="px-1 py-0.5 font-body text-[0.6875rem] leading-tight text-light-on-surface-variant opacity-75 hover:opacity-100 underline underline-offset-2 whitespace-nowrap"
+                    >
+                      {session.notHeld ? 'Undo' : "Class didn't happen"}
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
