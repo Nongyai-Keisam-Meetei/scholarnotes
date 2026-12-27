@@ -55,6 +55,8 @@ export function toResourceItem(
   const images = cleanImages(_rawImages);
   return {
     ...rest,
+    // Older notes were saved as "Uploaded by name"; show them as "by name" too.
+    ...(typeof rest.meta === 'string' ? { meta: rest.meta.replace('· Uploaded by ', '· by ') } : {}),
     ...(images ? { images } : {}),
     id: row.id,
     ownerId: row.uploader_id,

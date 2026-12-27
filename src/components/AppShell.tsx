@@ -148,15 +148,6 @@ export function AppShell({
           >
             <Search className="w-4 h-4" aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            onClick={handleSignOut}
-            aria-label="Sign out"
-            title="Sign out"
-            className="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant shrink-0"
-          >
-            <LogOut className="w-4 h-4" aria-hidden="true" />
-          </button>
         </div>
       </header>
 

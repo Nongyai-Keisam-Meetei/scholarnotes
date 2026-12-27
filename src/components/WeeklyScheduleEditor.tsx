@@ -1,23 +1,21 @@
 import { useState } from 'react';
 import { Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { ClassDialog, type ClassFields } from './ClassDialog';
+import { ConfirmDialog } from './ConfirmDialog';
+import { CourseDialog } from './CourseDialog';
 import { useScholar } from './ScholarProvider';
 import { DEFAULT_COURSES, DEFAULT_WEEKLY_CLASSES } from '@/lib/default-timetable';
-import type { WeeklyClass } from '@/lib/scholar-data';
+import type { Course, WeeklyClass } from '@/lib/scholar-data';
 import {
   DAY_NAMES,
   DAY_SHORT,
   MAX_CLASSES,
   MAX_COURSES,
-  MAX_COURSE_NAME,
   compareClasses,
   newId,
   normalizeCode,
   timeSlots,
 } from '@/lib/weekly-schedule';
-
-const inputClass =
-  'w-full min-w-0 rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-secondary focus:outline-none';
 
 const iconButton =
   'inline-flex items-center justify-center w-6 h-6 rounded-sm text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors';
@@ -29,18 +27,17 @@ export function WeeklyScheduleEditor() {
     courses,
     setWeeklyClasses,
     setCourses,
-    attendanceStart,
-    setAttendanceStart,
     showToast,
   } = useScholar();
 
   // The Add class card: open for one day, adding a class or changing `editing`.
   const [dialog, setDialog] = useState<{ day: number; editing: WeeklyClass | null } | null>(null);
 
-  // The course form.
-  const [courseCode, setCourseCode] = useState('');
-  const [courseName, setCourseName] = useState('');
-  const [courseFaculty, setCourseFaculty] = useState('');
+  const [addingCourse, setAddingCourse] = useState(false);
+  // The class shown as a full card; every other class is a small one.
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  // What is waiting for a yes before it is deleted.
+  const [pending, setPending] = useState<{ kind: 'class'; item: WeeklyClass } | { kind: 'course'; item: Course } | null>(null);
 
   // Saves from the card. Returns a message when the class can't be saved, so the card stays open.
   const saveClass = (fields: ClassFields): string | null => {
@@ -68,8 +65,14 @@ export function WeeklyScheduleEditor() {
     return null;
   };
 
-  const removeClass = (id: string) => {
-    setWeeklyClasses(weeklyClasses.filter((c) => c.id !== id));
+  const confirmDelete = () => {
+    if (!pending) return;
+    if (pending.kind === 'class') {
+      setWeeklyClasses(weeklyClasses.filter((c) => c.id !== pending.item.id));
+    } else {
+      setCourses(courses.filter((c) => c !== pending.item));
+    }
+    setPending(null);
   };
 
   const clearAll = () => {
@@ -84,21 +87,14 @@ export function WeeklyScheduleEditor() {
     showToast('Default timetable restored');
   };
 
-  const handleAddCourse = (e: React.FormEvent) => {
-    e.preventDefault();
-    const code = courseCode.trim();
-    if (!code) return showToast('Enter the course code, for example CH1101.');
-    const key = normalizeCode(code);
+  const saveCourse = (entry: Course): string | null => {
+    const key = normalizeCode(entry.code);
     const existing = courses.some((c) => normalizeCode(c.code) === key);
-    if (!existing && courses.length >= MAX_COURSES) {
-      return showToast(`You can list up to ${MAX_COURSES} courses.`);
-    }
-    const entry = { code, name: courseName.trim(), faculty: courseFaculty.trim() };
+    if (!existing && courses.length >= MAX_COURSES) return `You can list up to ${MAX_COURSES} courses.`;
     // Adding a code that is already listed updates it.
     setCourses(existing ? courses.map((c) => (normalizeCode(c.code) === key ? entry : c)) : [...courses, entry]);
-    setCourseCode('');
-    setCourseName('');
-    setCourseFaculty('');
+    setAddingCourse(false);
+    return null;
   };
 
   const sorted = [...weeklyClasses].sort(compareClasses);
@@ -107,28 +103,7 @@ export function WeeklyScheduleEditor() {
 
   return (
     <div className="flex flex-col gap-4 pt-4 border-t border-light-outline-variant">
-      <div className="flex flex-col gap-1">
-        <h3 className="font-headline text-title-md text-light-on-surface">Weekly schedule</h3>
-        <p className="font-body text-body-sm text-light-on-surface-variant">
-          Your Group III timetable is filled in to start with. Use Add class on a day to add one, or edit and remove the ones that differ for you. Each day&apos;s classes then show up under Today&apos;s schedule on the dashboard.
-        </p>
-      </div>
-
-      <label className="flex flex-wrap items-center gap-x-3 gap-y-1.5 p-3 rounded border border-light-outline-variant bg-light-surface-container-low">
-        <span className="flex flex-col flex-1 min-w-48">
-          <span className="font-label text-label-md text-light-on-surface">Count attendance from</span>
-          <span className="font-body text-body-sm text-light-on-surface-variant">
-            Every class since this day counts as held. Classes you didn&apos;t mark attended count as missed.
-          </span>
-        </span>
-        <input
-          type="date"
-          value={attendanceStart}
-          max={new Date().toLocaleDateString('en-CA')}
-          onChange={(e) => e.target.value && setAttendanceStart(e.target.value)}
-          className={`${inputClass} w-auto`}
-        />
-      </label>
+      <h3 className="font-headline text-title-md text-light-on-surface">Weekly schedule</h3>
 
       {/* The week, one row per day */}
       <div className="flex flex-col gap-2">
@@ -167,38 +142,65 @@ export function WeeklyScheduleEditor() {
                   {items.length === 0 && (
                     <li className="font-body text-body-sm text-light-on-surface-variant px-1">No classes</li>
                   )}
-                  {items.map((c) => (
-                    <li
-                      key={c.id}
-                      className={`flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded border bg-light-surface ${
-                        dialog?.editing?.id === c.id ? 'border-light-secondary ring-1 ring-light-secondary' : 'border-light-outline-variant'
-                      }`}
-                    >
-                      <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums whitespace-nowrap">
-                        {c.start}–{c.end}
-                      </span>
-                      <span className="font-label text-label-md text-light-on-surface">{c.title}</span>
-                      {c.location && (
-                        <span className="font-body text-body-sm text-light-on-surface-variant">· {c.location}</span>
-                      )}
-                      <button
-                        type="button"
-                        aria-label={`Edit ${c.title} on ${DAY_NAMES[c.day]}`}
-                        onClick={() => setDialog({ day: c.day, editing: c })}
-                        className={iconButton}
+                  {items.map((c) =>
+                    expandedId === c.id ? (
+                      <li
+                        key={c.id}
+                        className="w-full rounded border border-light-secondary bg-light-surface p-3 flex flex-col gap-2"
                       >
-                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Remove ${c.title} on ${DAY_NAMES[c.day]}`}
-                        onClick={() => removeClass(c.id)}
-                        className={iconButton}
-                      >
-                        <X className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex flex-col min-w-0">
+                            <span className="font-title text-title-md text-light-on-surface">{c.title}</span>
+                            <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums">
+                              {c.start} – {c.end}
+                            </span>
+                            {c.location && (
+                              <span className="font-body text-body-sm text-light-on-surface-variant">{c.location}</span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            aria-label={`Close ${c.title}`}
+                            onClick={() => setExpandedId(null)}
+                            className={iconButton}
+                          >
+                            <X className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setDialog({ day: c.day, editing: c })}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-light-outline-variant font-label text-label-md text-light-on-surface hover:bg-light-surface-container"
+                          >
+                            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                            Change
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPending({ kind: 'class', item: c })}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-light-outline-variant font-label text-label-md text-light-error hover:bg-light-error-container"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            Delete
+                          </button>
+                        </div>
+                      </li>
+                    ) : (
+                      <li key={c.id}>
+                        <button
+                          type="button"
+                          aria-label={`Edit ${c.title} on ${DAY_NAMES[c.day]}`}
+                          aria-expanded={false}
+                          onClick={() => setExpandedId(c.id)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-light-outline-variant bg-light-surface hover:border-light-secondary"
+                        >
+                          <span className="font-label text-label-md text-light-on-surface">{c.title}</span>
+                          <Pencil className="w-3 h-3 text-light-on-surface-variant" aria-hidden="true" />
+                        </button>
+                      </li>
+                    )
+                  )}
                   <li>
                     <button
                       type="button"
@@ -248,7 +250,7 @@ export function WeeklyScheduleEditor() {
                       <button
                         type="button"
                         aria-label={`Remove ${c.code}`}
-                        onClick={() => setCourses(courses.filter((x) => x !== c))}
+                        onClick={() => setPending({ kind: 'course', item: c })}
                         className={`${iconButton} text-light-error`}
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -260,43 +262,31 @@ export function WeeklyScheduleEditor() {
             </table>
           </div>
         )}
-        <form onSubmit={handleAddCourse} className="grid grid-cols-1 sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
-          <input
-            type="text"
-            value={courseCode}
-            onChange={(e) => setCourseCode(e.target.value)}
-            maxLength={20}
-            placeholder="Code"
-            aria-label="Course code"
-            className={inputClass}
-          />
-          <input
-            type="text"
-            value={courseName}
-            onChange={(e) => setCourseName(e.target.value)}
-            maxLength={MAX_COURSE_NAME}
-            placeholder="Course name"
-            aria-label="Course name"
-            className={inputClass}
-          />
-          <input
-            type="text"
-            value={courseFaculty}
-            onChange={(e) => setCourseFaculty(e.target.value)}
-            maxLength={MAX_COURSE_NAME}
-            placeholder="Faculty"
-            aria-label="Faculty"
-            className={inputClass}
-          />
-          <button
-            type="submit"
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded border border-light-outline-variant bg-light-surface text-label-lg font-label text-light-on-surface hover:bg-light-surface-container transition-colors"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            Add
-          </button>
-        </form>
+        <button
+          type="button"
+          onClick={() => setAddingCourse(true)}
+          className="self-start inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-dashed border-light-outline text-light-secondary font-label text-label-md hover:border-light-secondary hover:bg-light-secondary-container"
+        >
+          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+          Add course
+        </button>
       </div>
+
+      {addingCourse && <CourseDialog onSave={saveCourse} onClose={() => setAddingCourse(false)} />}
+
+      {pending && (
+        <ConfirmDialog
+          title={pending.kind === 'class' ? 'Delete this class?' : 'Delete this course?'}
+          message={
+            pending.kind === 'class'
+              ? `${pending.item.title}, ${DAY_NAMES[pending.item.day]} ${pending.item.start} – ${pending.item.end}, will be removed from your week.`
+              : `${pending.item.code} will be removed from your course list.`
+          }
+          confirmLabel="Delete"
+          onConfirm={confirmDelete}
+          onCancel={() => setPending(null)}
+        />
+      )}
 
       {dialog && (
         <ClassDialog

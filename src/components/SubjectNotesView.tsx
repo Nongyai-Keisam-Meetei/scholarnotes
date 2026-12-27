@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Eye,
   FileUp,
+  SlidersHorizontal,
   Pencil,
   Search,
   Trash2,
@@ -83,6 +84,8 @@ export function SubjectNotesView() {
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string>('res-ma-1');
   const [uploadOpen, setUploadOpen] = useState(false);
+  // Phones only: the filters stay folded away until asked for.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<ResourceItem | null>(null);
   const [renaming, setRenaming] = useState<ResourceItem | null>(null);
   const [viewingImage, setViewingImage] = useState<ResourceItem | null>(null);
@@ -237,8 +240,8 @@ export function SubjectNotesView() {
 
   return (
     <AppShell activeNav="subject-notes">
-      {/* Page header */}
-      <header className="flex flex-col gap-4 border-b border-light-outline-variant pb-6">
+      {/* Page header; phones use the floating upload button instead */}
+      <header className="hidden lg:flex flex-col gap-4 border-b border-light-outline-variant pb-6">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
           <div className="flex flex-col gap-1 min-w-0">
             <h1 className="font-headline text-headline-lg text-light-on-surface">
@@ -262,24 +265,44 @@ export function SubjectNotesView() {
       {/* Search and filters, above the subject cards */}
       <section aria-label="Search and filters">
         <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-4 flex flex-col gap-4 shrink-0">
-          <div className="relative">
-            <Search
-              className="w-[18px] h-[18px] text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search class notes, slides, or reference PDFs..."
-              className="w-full pl-9 pr-3 py-2 rounded border border-light-outline-variant bg-light-surface text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-secondary focus:outline-none"
-            />
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search
+                className="w-[18px] h-[18px] text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search notes, slides, PDFs..."
+                className="w-full pl-9 pr-3 py-2 rounded border border-light-outline-variant bg-light-surface text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-secondary focus:outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setFiltersOpen((open) => !open)}
+              aria-expanded={filtersOpen}
+              aria-label={filtersOpen ? 'Hide filters' : 'Show filters'}
+              className={`lg:hidden relative shrink-0 inline-flex items-center justify-center w-10 h-10 rounded border ${
+                filtersOpen
+                  ? 'border-light-secondary bg-light-secondary-container text-light-secondary'
+                  : 'border-light-outline-variant text-light-on-surface-variant'
+              }`}
+            >
+              <SlidersHorizontal className="w-[18px] h-[18px]" aria-hidden="true" />
+              {/* A dot says a hidden filter is still narrowing the list. */}
+              {!filtersOpen &&
+                (activeCategory !== 'all' || dateFilter !== 'any' || fileTypeFilter !== 'all') && (
+                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-light-secondary" />
+                )}
+            </button>
           </div>
 
           <div
             role="tablist"
             aria-label="Material category"
-            className="flex flex-wrap items-center gap-2"
+            className={`${filtersOpen ? 'flex' : 'hidden'} lg:flex flex-wrap items-center gap-2`}
           >
             {categoryTabs.map((tab) => {
               const selected = activeCategory === tab.key;
@@ -303,7 +326,9 @@ export function SubjectNotesView() {
           </div>
 
           {/* Filters: date and file type */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div
+            className={`${filtersOpen ? 'grid' : 'hidden'} lg:grid grid-cols-1 sm:grid-cols-2 gap-3`}
+          >
             <label className="flex flex-col gap-1 min-w-0">
               <span className="font-label text-label-md text-light-on-surface-variant">
                 Date
@@ -486,19 +511,22 @@ export function SubjectNotesView() {
                             {item.meta}
                           </p>
                         </div>
-                        <span
-                          className={`font-mono text-label-sm px-2 py-0.5 rounded-sm shrink-0 whitespace-nowrap ${badgeStyle(
-                            item.badgeTone
-                          )}`}
-                        >
-                          {item.badgeLabel}
-                        </span>
+                        <div className="flex flex-col items-end gap-1 shrink-0">
+                          <span
+                            className={`font-mono text-label-sm px-2 py-0.5 rounded-sm whitespace-nowrap ${badgeStyle(
+                              item.badgeTone
+                            )}`}
+                          >
+                            {item.badgeLabel}
+                          </span>
+                          {uploaded && (
+                            <span className="mt-2 font-mono text-label-sm text-light-on-surface-variant whitespace-nowrap">
+                              {uploaded}
+                            </span>
+                          )}
+                        </div>
                       </header>
-                      <footer className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-3 border-t border-light-outline-variant">
-                        <span className="font-mono text-label-sm text-light-on-surface-variant">
-                          {uploaded ? `Uploaded ${uploaded} · ` : ''}
-                          {item.updatedLabel}
-                        </span>
+                      <footer className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 pt-3 border-t border-light-outline-variant">
                         <div
                           data-card-action
                           className="flex flex-wrap items-center gap-2 shrink-0"
@@ -700,6 +728,17 @@ export function SubjectNotesView() {
           )}
         </section>
       </div>
+
+      {/* Phones and tablets: upload floats above the Profile tab */}
+      <button
+        type="button"
+        onClick={() => setUploadOpen(true)}
+        aria-label="Upload material"
+        title="Upload material"
+        className="lg:hidden fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 inline-flex items-center justify-center w-12 h-12 rounded-full bg-light-secondary text-light-on-secondary shadow-lg transition-transform duration-150 active:scale-90 motion-reduce:transform-none"
+      >
+        <FileUp className="w-5 h-5" aria-hidden="true" />
+      </button>
 
       <RenameNoteModal
         item={renaming}

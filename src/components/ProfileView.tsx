@@ -1,16 +1,18 @@
 import { Link } from '@tanstack/react-router';
 import { useNavigate } from '@tanstack/react-router';
-import { LogOut } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown, LogOut } from 'lucide-react';
+import { ConfirmDialog } from './ConfirmDialog';
 import { AppShell } from './AppShell';
 import { PushSetting } from './PushSetting';
 import { useScholar } from './ScholarProvider';
 import { WeeklyScheduleEditor } from './WeeklyScheduleEditor';
 import type { ThemeName } from '@/lib/theme';
 
-const THEME_OPTIONS: { value: ThemeName; label: string; hint: string }[] = [
-  { value: 'standard', label: 'Standard', hint: 'The original paper look.' },
-  { value: 'clay', label: 'Clay', hint: 'Light, soft and rounded.' },
-  { value: 'glass', label: 'Glass', hint: 'Dark with frosted panels.' },
+const THEME_OPTIONS: { value: ThemeName; label: string }[] = [
+  { value: 'standard', label: 'Standard' },
+  { value: 'clay', label: 'Clay' },
+  { value: 'glass', label: 'Glass' },
 ];
 
 export function ProfileView() {
@@ -25,7 +27,10 @@ export function ProfileView() {
     signOut,
   } = useScholar();
 
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+
   const handleSignOut = async () => {
+    setConfirmingSignOut(false);
     await signOut();
     navigate({ to: '/auth', replace: true });
   };
@@ -33,26 +38,34 @@ export function ProfileView() {
   return (
     <AppShell activeNav="profile" showSidebarWidgets={false}>
       {/* Page Header */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-light-outline-variant pb-6">
-        <div className="flex flex-col gap-1">
-          <p className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-            Student Account · 1st Year 
-          </p>
-          <h1 className="font-headline text-headline-lg text-light-on-surface">
+      <header className="flex flex-col gap-1 border-b border-light-outline-variant pb-6">
+        <p className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
+          Student Account · 1st Year
+        </p>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="font-headline text-headline-lg text-light-on-surface min-w-0">
             Profile &amp; Preferences
           </h1>
-        </div>
-        <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={handleSignOut}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-error hover:bg-light-error-container transition-colors duration-100 whitespace-nowrap"
+            onClick={() => setConfirmingSignOut(true)}
+            className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-light-error text-light-on-error hover:opacity-90 whitespace-nowrap"
           >
-            <LogOut className="w-[18px] h-[18px]" aria-hidden="true" />
-            <span className="font-label text-label-lg">Sign out</span>
+            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="font-label text-label-md">Sign out</span>
           </button>
         </div>
       </header>
+
+      {confirmingSignOut && (
+        <ConfirmDialog
+          title="Sign out?"
+          message="You'll need to sign in again, and this device will stop getting notifications."
+          confirmLabel="Sign out"
+          onConfirm={() => void handleSignOut()}
+          onCancel={() => setConfirmingSignOut(false)}
+        />
+      )}
 
       {/* Profile Content */}
       <div className="max-w-4xl flex flex-col gap-6">
@@ -86,11 +99,17 @@ export function ProfileView() {
           </div>
 
           {/* Enrolled Subjects */}
-          <div className="flex flex-col gap-3">
-            <h3 className="font-headline text-title-md text-light-on-surface">
-              Enrolled subjects · Fall &apos;26
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <details className="group">
+            <summary className="flex items-center justify-between gap-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+              <h3 className="font-headline text-title-md text-light-on-surface">
+                Enrolled subjects · Fall &apos;26
+              </h3>
+              <span className="flex items-center gap-2 font-mono text-label-sm text-light-on-surface-variant">
+                {subjects.length}
+                <ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+              </span>
+            </summary>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-3">
               {subjects.map((sub) => {
                 const pct = sub.total ? Math.round((sub.attended / sub.total) * 100) : 0;
                 const below = pct < 80;
@@ -103,7 +122,7 @@ export function ProfileView() {
                   <Link
                     key={sub.code}
                     to="/subject-notes" search={{ subject: sub.code }}
-                    className="p-3.5 rounded bg-light-surface-container-low border border-light-outline-variant hover:border-light-secondary flex items-center justify-between gap-3 transition-colors duration-100"
+                    className="px-3 py-2 rounded bg-light-surface-container-low border border-light-outline-variant hover:border-light-secondary flex items-center justify-between gap-3 transition-colors duration-100"
                   >
                     <div className="min-w-0">
                       <div className="font-mono text-label-sm text-light-secondary">
@@ -122,7 +141,7 @@ export function ProfileView() {
                 );
               })}
             </div>
-          </div>
+          </details>
 
           <WeeklyScheduleEditor />
 
@@ -137,16 +156,17 @@ export function ProfileView() {
             <div
               role="radiogroup"
               aria-labelledby="theme-heading"
-              className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+              className="flex gap-3"
             >
               {THEME_OPTIONS.map((option) => {
                 const selected = preferences.theme === option.value;
                 return (
                   <label
                     key={option.value}
-                    className={`flex flex-col gap-2 p-3 rounded border bg-light-surface cursor-pointer transition-colors duration-100 has-focus-visible:outline-2 has-focus-visible:outline-light-secondary ${
+                    title={option.label}
+                    className={`w-14 p-1 rounded-lg border cursor-pointer transition-colors duration-100 has-focus-visible:outline-2 has-focus-visible:outline-light-secondary ${
                       selected
-                        ? 'border-light-secondary ring-1 ring-light-secondary'
+                        ? 'border-light-secondary ring-2 ring-light-secondary'
                         : 'border-light-outline-variant hover:border-light-outline'
                     }`}
                   >
@@ -154,22 +174,15 @@ export function ProfileView() {
                       type="radio"
                       name="theme"
                       value={option.value}
+                      aria-label={option.label}
                       checked={selected}
                       onChange={() => updatePreferences({ theme: option.value })}
                       className="sr-only"
                     />
                     <span
                       aria-hidden="true"
-                      className={`theme-swatch theme-swatch-${option.value}`}
+                      className={`block theme-swatch theme-swatch-small theme-swatch-${option.value}`}
                     />
-                    <span className="flex flex-col">
-                      <span className="font-label text-label-lg text-light-on-surface">
-                        {option.label}
-                      </span>
-                      <span className="font-body text-body-sm text-light-on-surface-variant">
-                        {option.hint}
-                      </span>
-                    </span>
                   </label>
                 );
               })}

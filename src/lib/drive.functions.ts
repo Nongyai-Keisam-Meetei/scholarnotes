@@ -62,7 +62,7 @@ export const finishUpload = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => fields.extend({ fileId: z.string().regex(/^[\w-]+$/) }).parse(data))
   .handler(async ({ data, context }) => {
-    const { driveFileInfo, driveDelete } = await import('./drive.server');
+    const { driveFileInfo, driveDelete, driveShareByLink } = await import('./drive.server');
     const driveFileId = data.fileId;
     const info = await driveFileInfo(driveFileId);
     if (!info?.ours || info.uploader !== context.userId) return { row: null, error: "That upload couldn't be verified." };
@@ -70,6 +70,15 @@ export const finishUpload = createServerFn({ method: 'POST' })
     if (problem) {
       await driveDelete(driveFileId).catch(console.error);
       return { row: null, error: problem };
+    }
+    // Shared now so that View can open Drive's viewer without waiting on the server.
+    if (isPdfFile(info.name)) {
+      try {
+        await driveShareByLink(driveFileId);
+      } catch (error) {
+        // The upload is still good; scripts/share-existing-pdfs.mjs can share it later.
+        console.error(error);
+      }
     }
 
     const badge = BADGES[data.category];
@@ -81,7 +90,7 @@ export const finishUpload = createServerFn({ method: 'POST' })
       badgeLabel: badge.label,
       badgeTone: badge.tone,
       title,
-      meta: `${data.subject} · Uploaded by ${uploader} · ${formatSize(info.size)}`,
+      meta: `${data.subject} · by ${uploader} · ${formatSize(info.size)}`,
       previewMeta: `${data.subject} · ${badge.label} · ${uploader}`,
       previewBody: `${info.name} (${formatSize(info.size)}), shared by ${uploader}.`,
       pageLabel: info.name.split('.').pop()!.toUpperCase(),
@@ -146,7 +155,7 @@ export const finishImageSetUpload = createServerFn({ method: 'POST' })
       badgeLabel: badge.label,
       badgeTone: badge.tone,
       title: data.title || `${count} images`,
-      meta: `${data.subject} · Uploaded by ${uploader} · ${count} images · ${formatSize(totalSize)}`,
+      meta: `${data.subject} · by ${uploader} · ${count} images · ${formatSize(totalSize)}`,
       previewMeta: `${data.subject} · ${badge.label} · ${uploader}`,
       previewBody: `${count} images (${formatSize(totalSize)}), shared by ${uploader}.`,
       pageLabel: `${count} IMAGES`,
@@ -182,24 +191,6 @@ export const discardUploads = createServerFn({ method: 'POST' })
       }
     }
     return { error: null };
-  });
-
-/** Makes a shared PDF viewable in Google Drive and returns the viewer's address. */
-export const viewerLink = createServerFn({ method: 'POST' })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data) => z.object({ fileId }).parse(data))
-  .handler(async ({ data }) => {
-    const { driveFileInfo, driveShareByLink } = await import('./drive.server');
-    try {
-      const info = await driveFileInfo(data.fileId);
-      // Only PDFs this app uploaded: nothing else in the owner's Drive can be shared this way.
-      if (!info?.ours || !isPdfFile(info.name)) return { url: null, error: 'File not found.' };
-      await driveShareByLink(data.fileId);
-      return { url: `https://drive.google.com/file/d/${data.fileId}/view`, error: null };
-    } catch (error) {
-      console.error(error);
-      return { url: null, error: "Couldn't open that file in Google Drive." };
-    }
   });
 
 /** One piece of a shared file, starting at byte `start`. */

@@ -61,7 +61,7 @@ export function PdfViewerView() {
     triggerFileDownload(
       'MA1102_Laplace_Notes.pdf',
       `MA1102 — Week 9: Laplace Transforms & Convolution
-Uploaded by Priya N. · Fall '26
+by Priya N. · Fall '26
 
 1. The Unilateral Laplace Transform
 L{f(t)} = F(s) = ∫_0^∞ e^(-st) f(t) dt, Re(s) > σ_0
@@ -540,7 +540,7 @@ I(s) = (1 / s) / (R + sL + 1/(sC)) = 1 / (L s^2 + R s + 1/C)
             {/* Running Footer */}
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-light-outline-variant pt-3 mt-2">
               <span className="font-mono text-label-sm text-light-on-surface-variant">
-                Uploaded by Priya N. · Fall &apos;26
+                by Priya N. · Fall &apos;26
               </span>
               <span className="font-mono text-label-sm text-light-on-surface-variant">
                 Scholar Notes Demo PDF

@@ -522,6 +522,13 @@ html[data-theme="glass"] .bg-light-inverse-surface {
   position: absolute;
   inset: 12px 28% 12px 12px;
 }
+/* The profile page's theme buttons. */
+.theme-swatch-small {
+  height: 32px;
+}
+.theme-swatch-small::after {
+  inset: 7px 28% 7px 7px;
+}
 .theme-swatch-standard {
   background: oklch(0.9616 0.0057 84.57);
   border: 1px solid oklch(0.8639 0.0072 88.65);

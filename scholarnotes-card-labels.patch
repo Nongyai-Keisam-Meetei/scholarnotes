@@ -1,0 +1,84 @@
+diff --git a/src/components/PdfViewerView.tsx b/src/components/PdfViewerView.tsx
+index e0a7058..01fe8fe 100644
+--- a/src/components/PdfViewerView.tsx
++++ b/src/components/PdfViewerView.tsx
+@@ -61,7 +61,7 @@ export function PdfViewerView() {
+     triggerFileDownload(
+       'MA1102_Laplace_Notes.pdf',
+       `MA1102 — Week 9: Laplace Transforms & Convolution
+-Uploaded by Priya N. · Fall '26
++by Priya N. · Fall '26
+ 
+ 1. The Unilateral Laplace Transform
+ L{f(t)} = F(s) = ∫_0^∞ e^(-st) f(t) dt, Re(s) > σ_0
+@@ -540,7 +540,7 @@ I(s) = (1 / s) / (R + sL + 1/(sC)) = 1 / (L s^2 + R s + 1/C)
+             {/* Running Footer */}
+             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-light-outline-variant pt-3 mt-2">
+               <span className="font-mono text-label-sm text-light-on-surface-variant">
+-                Uploaded by Priya N. · Fall &apos;26
++                by Priya N. · Fall &apos;26
+               </span>
+               <span className="font-mono text-label-sm text-light-on-surface-variant">
+                 Scholar Notes Demo PDF
+diff --git a/src/components/ScholarProvider.tsx b/src/components/ScholarProvider.tsx
+index 27bbf5f..4d6f56e 100644
+--- a/src/components/ScholarProvider.tsx
++++ b/src/components/ScholarProvider.tsx
+@@ -812,7 +812,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
+         badgeLabel: badge.label,
+         badgeTone: badge.tone,
+         title: input.title,
+-        meta: `${input.subject} · Uploaded by ${uploader} · 1.2 MB`,
++        meta: `${input.subject} · by ${uploader} · 1.2 MB`,
+         updatedLabel: 'Updated just now',
+         updatedAt: new Date().toISOString(),
+         previewMeta: `${input.subject} · ${badge.label} · ${uploader}`,
+diff --git a/src/components/SubjectNotesView.tsx b/src/components/SubjectNotesView.tsx
+index 2372c23..0d7d0bf 100644
+--- a/src/components/SubjectNotesView.tsx
++++ b/src/components/SubjectNotesView.tsx
+@@ -496,8 +496,7 @@ export function SubjectNotesView() {
+                       </header>
+                       <footer className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-3 border-t border-light-outline-variant">
+                         <span className="font-mono text-label-sm text-light-on-surface-variant">
+-                          {uploaded ? `Uploaded ${uploaded} · ` : ''}
+-                          {item.updatedLabel}
++                          {uploaded}
+                         </span>
+                         <div
+                           data-card-action
+diff --git a/src/lib/drive.functions.ts b/src/lib/drive.functions.ts
+index b6e075b..129513a 100644
+--- a/src/lib/drive.functions.ts
++++ b/src/lib/drive.functions.ts
+@@ -81,7 +81,7 @@ export const finishUpload = createServerFn({ method: 'POST' })
+       badgeLabel: badge.label,
+       badgeTone: badge.tone,
+       title,
+-      meta: `${data.subject} · Uploaded by ${uploader} · ${formatSize(info.size)}`,
++      meta: `${data.subject} · by ${uploader} · ${formatSize(info.size)}`,
+       previewMeta: `${data.subject} · ${badge.label} · ${uploader}`,
+       previewBody: `${info.name} (${formatSize(info.size)}), shared by ${uploader}.`,
+       pageLabel: info.name.split('.').pop()!.toUpperCase(),
+@@ -146,7 +146,7 @@ export const finishImageSetUpload = createServerFn({ method: 'POST' })
+       badgeLabel: badge.label,
+       badgeTone: badge.tone,
+       title: data.title || `${count} images`,
+-      meta: `${data.subject} · Uploaded by ${uploader} · ${count} images · ${formatSize(totalSize)}`,
++      meta: `${data.subject} · by ${uploader} · ${count} images · ${formatSize(totalSize)}`,
+       previewMeta: `${data.subject} · ${badge.label} · ${uploader}`,
+       previewBody: `${count} images (${formatSize(totalSize)}), shared by ${uploader}.`,
+       pageLabel: `${count} IMAGES`,
+diff --git a/src/lib/shared-resources.ts b/src/lib/shared-resources.ts
+index b7a71fc..bb5ff0b 100644
+--- a/src/lib/shared-resources.ts
++++ b/src/lib/shared-resources.ts
+@@ -55,6 +55,8 @@ export function toResourceItem(
+   const images = cleanImages(_rawImages);
+   return {
+     ...rest,
++    // Older notes were saved as "Uploaded by name"; show them as "by name" too.
++    ...(typeof rest.meta === 'string' ? { meta: rest.meta.replace('· Uploaded by ', '· by ') } : {}),
+     ...(images ? { images } : {}),
+     id: row.id,
+     ownerId: row.uploader_id,

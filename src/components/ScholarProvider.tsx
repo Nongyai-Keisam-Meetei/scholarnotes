@@ -86,7 +86,6 @@ interface ScholarContextValue {
   attendanceTracker: CourseAttendance[] | null;
   /** The day (YYYY-MM-DD) attendance is counted from. */
   attendanceStart: string;
-  setAttendanceStart: (key: string) => void;
   resources: ResourceItem[];
   recentFiles: RecentFile[];
   notices: NoticeItem[];
@@ -686,15 +685,6 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     [weeklyClasses, courses, attendanceLog, notHeldLog, attendanceStart, now]
   );
 
-  const setAttendanceStart = useCallback(
-    (key: string) => {
-      if (!isDateKey(key)) return;
-      // Can't start counting in the future.
-      setAttendanceStartState(key > dateKey(new Date()) ? dateKey(new Date()) : key);
-    },
-    []
-  );
-
   const setWeeklyClasses = useCallback((next: WeeklyClass[]) => {
     setWeeklyClassesState(next.slice(0, MAX_CLASSES));
   }, []);
@@ -812,7 +802,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
         badgeLabel: badge.label,
         badgeTone: badge.tone,
         title: input.title,
-        meta: `${input.subject} · Uploaded by ${uploader} · 1.2 MB`,
+        meta: `${input.subject} · by ${uploader} · 1.2 MB`,
         updatedLabel: 'Updated just now',
         updatedAt: new Date().toISOString(),
         previewMeta: `${input.subject} · ${badge.label} · ${uploader}`,
@@ -1318,7 +1308,6 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       courses,
       attendanceTracker,
       attendanceStart,
-      setAttendanceStart,
       resources,
       recentFiles,
       notices,
@@ -1367,7 +1356,6 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       courses,
       attendanceTracker,
       attendanceStart,
-      setAttendanceStart,
       resources,
       recentFiles,
       notices,
