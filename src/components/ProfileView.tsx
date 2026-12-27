@@ -62,7 +62,7 @@ export function ProfileView() {
       {confirmingSignOut && (
         <ConfirmDialog
           title="Sign out?"
-          message="You'll need to sign in again, and this device will stop getting notifications."
+          message="You'll need to sign in again, and notifications pause on this device until you do."
           confirmLabel="Sign out"
           onConfirm={() => void handleSignOut()}
           onCancel={() => setConfirmingSignOut(false)}

@@ -52,7 +52,7 @@ import {
 import type { Json } from '@/integrations/supabase/types';
 import { canDeleteResource, toResourceItem, type SharedResourceRow } from '@/lib/shared-resources';
 import { recentEntryFor, withOpened } from '@/lib/recent-files';
-import { disablePush, syncPush } from '@/lib/push';
+import { pausePush, syncPush } from '@/lib/push';
 import { LiveAlerts, type LiveAlert } from './LiveAlerts';
 import { DEFAULT_COURSES, DEFAULT_WEEKLY_CLASSES } from '@/lib/default-timetable';
 import {
@@ -522,7 +522,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   }, [userId]);
 
   useEffect(() => {
-    if (userId) syncPush().catch(console.error);
+    if (userId) syncPush(userId).catch(console.error);
   }, [userId]);
 
   // Save the workspace to the student's account right after each change, one write at a time.
@@ -782,14 +782,14 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     queryClient.clear();
     // Don't let a slow or missing network hold up signing out.
     await Promise.race([
-      disablePush().catch(console.error),
+      userId ? pausePush(userId).catch(console.error) : undefined,
       new Promise((resolve) => setTimeout(resolve, 3000)),
     ]);
     await supabase.auth.signOut();
     // The next person on this device shouldn't inherit this student's saved images.
     await clearSavedImages();
     clearSnapshots();
-  }, [queryClient]);
+  }, [queryClient, userId]);
 
   // Today's classes come from the weekly timetable once the student has added one.
   const todaySchedule = useMemo(

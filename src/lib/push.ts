@@ -59,10 +59,10 @@ export async function pushState(): Promise<PushState> {
   return Notification.permission === 'granted' && (await currentSubscription()) ? 'on' : 'off';
 }
 
-/** Call from a tap or click: browsers ignore or penalise unprompted permission requests. */
-export async function enablePush(): Promise<PushState> {
-  const permission = await Notification.requestPermission();
-  if (permission !== 'granted') return permission === 'denied' ? 'blocked' : 'off';
+// Marks that signing out switched notifications off, so signing in again switches them back on.
+const restoreKey = (userId: string) => `scholar-push-restore:${userId}`;
+
+async function subscribe() {
   await navigator.serviceWorker.register('/sw.js');
   const registration = await navigator.serviceWorker.ready;
   const subscription =
@@ -72,10 +72,17 @@ export async function enablePush(): Promise<PushState> {
       applicationServerKey: keyToBytes(publicKey()),
     }));
   await save(subscription);
+}
+
+/** Call from a tap or click: browsers ignore or penalise unprompted permission requests. */
+export async function enablePush(): Promise<PushState> {
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') return permission === 'denied' ? 'blocked' : 'off';
+  await subscribe();
   return 'on';
 }
 
-/** Stops notifications on this device. Call before signing out, while the row can still be removed. */
+/** Stops notifications on this device. */
 export async function disablePush(): Promise<void> {
   if (!isSupported()) return;
   const subscription = await currentSubscription();
@@ -87,9 +94,34 @@ export async function disablePush(): Promise<void> {
   if (error) console.error(error);
 }
 
-/** On app start: browsers can replace a subscription, so store whatever this device has now. */
-export async function syncPush(): Promise<void> {
+/** For signing out: stops notifications, but remembers that this student had them on. */
+export async function pausePush(userId: string): Promise<void> {
+  if (!isSupported() || !(await currentSubscription())) return;
+  try {
+    window.localStorage.setItem(restoreKey(userId), '1');
+  } catch {
+    // Storage can be blocked; the student then turns notifications on again by hand.
+  }
+  await disablePush();
+}
+
+/**
+ * On app start: browsers can replace a subscription, so store whatever this device has now.
+ * Also switches notifications back on for a student who had them on before signing out.
+ */
+export async function syncPush(userId: string): Promise<void> {
   if (!publicKey() || !isSupported() || Notification.permission !== 'granted') return;
+  let restore = false;
+  try {
+    restore = window.localStorage.getItem(restoreKey(userId)) !== null;
+  } catch {
+    // Nothing remembered.
+  }
+  if (restore) {
+    await subscribe();
+    window.localStorage.removeItem(restoreKey(userId));
+    return;
+  }
   const subscription = await currentSubscription();
   if (subscription) await save(subscription);
 }
