@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { motion } from 'motion/react';
 import { Eye, EyeOff, LogIn, MailCheck, UserPlus } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { SEMESTERS } from '@/lib/semester';
 import { useScholar } from './ScholarProvider';
 
 type Mode = 'sign-in' | 'sign-up' | 'forgot';
@@ -19,6 +20,7 @@ export function AuthView() {
 
   const [mode, setMode] = useState<Mode>('sign-in');
   const [name, setName] = useState('');
+  const [semester, setSemester] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -55,7 +57,7 @@ export function AuthView() {
           password,
           options: {
             emailRedirectTo: `${window.location.origin}/auth`,
-            data: { display_name: name.trim() },
+            data: { display_name: name.trim(), semester: Number(semester) },
           },
         });
         if (err) setError(err.message);
@@ -141,6 +143,29 @@ export function AuthView() {
                   autoComplete="name"
                   className={inputClass}
                 />
+              </label>
+            )}
+
+            {mode === 'sign-up' && (
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-md text-light-on-surface">
+                  Semester
+                </span>
+                <select
+                  value={semester}
+                  onChange={(e) => setSemester(e.target.value)}
+                  required
+                  className={inputClass}
+                >
+                  <option value="" disabled>
+                    Choose your semester
+                  </option>
+                  {SEMESTERS.map((n) => (
+                    <option key={n} value={n}>
+                      Semester {n}
+                    </option>
+                  ))}
+                </select>
               </label>
             )}
 

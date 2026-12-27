@@ -51,6 +51,7 @@ export function AppShell({
     initials,
     userEmail,
     openSearch,
+    semester,
   } = useScholar();
 
   const pinnedSubjects = subjects.filter((s) => s.pinned);
@@ -162,7 +163,7 @@ export function AppShell({
                 Scholar Notes
               </div>
               <div className="font-mono text-label-sm text-light-on-surface-variant">
-                Fall &apos;26 · Term 3
+                {semester ? `Semester ${semester}` : 'Study workspace'}
               </div>
             </div>
           </Link>

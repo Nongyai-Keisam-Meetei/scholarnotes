@@ -1,4 +1,5 @@
 import { INSTITUTE_EVENTS } from '@/lib/academic-calendar';
+import { parseSemester } from '@/lib/semester';
 import { applyTheme, parseTheme } from '@/lib/theme';
 import React, {
   createContext,
@@ -74,6 +75,8 @@ interface ScholarContextValue {
   signOut: () => Promise<void>;
   /** Whether the signed-in student's saved workspace has been loaded. */
   workspaceStatus: 'loading' | 'ready' | 'error';
+  semester: number | null;
+  updateSemester: (semester: number) => Promise<void>;
 
   // Data
   subjects: Subject[];
@@ -181,7 +184,7 @@ const ScholarContext = createContext<ScholarContextValue | null>(null);
 const DEFAULT_PREFERENCES: UserPreferences = {
   attendanceAlerts: true,
   uploadNotifications: true,
-  theme: 'standard',
+  theme: 'light',
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -199,6 +202,12 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   >('loading');
   const loadedForRef = useRef<string | null>(null);
   const skipSaveRef = useRef(false);
+  // The stored row's updated_at that our state is based on.
+  const versionRef = useRef('');
+  // Bumped on every load, so saves queued from older state are dropped.
+  const generationRef = useRef(0);
+  const [reloadCount, setReloadCount] = useState(0);
+  const [semester, setSemester] = useState<number | null>(null);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   // Counts starts and ends of shared-library writes, so a load that overlaps one is retried.
   const sharedEditsRef = useRef(0);
@@ -308,6 +317,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     const apply = (next: User | null) => {
       setUser((prev) => (prev?.id === next?.id ? prev : next));
+      setSemester(parseSemester(next?.user_metadata?.['semester']));
       setAuthReady(true);
     };
     supabase.auth.getSession().then(({ data }) => {
@@ -334,8 +344,12 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
 
   // Load the signed-in student's saved workspace; reset to the starter data otherwise.
   useEffect(() => {
-    loadedForRef.current = null;
-    setWorkspaceStatus('loading');
+    // Refreshing the same student keeps the app on screen.
+    const refreshing = userId !== null && loadedForRef.current === userId;
+    if (!refreshing) {
+      loadedForRef.current = null;
+      setWorkspaceStatus('loading');
+    }
     const reset = () => {
       setProfileName('');
       setSubjects(INITIAL_SUBJECTS);
@@ -345,9 +359,9 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       setAttendanceLog({});
       setNotHeldLog({});
       setAttendanceStartState(dateKey(new Date()));
-      setSharedResources([]);
+      if (!refreshing) setSharedResources([]);
       setRecentFiles(INITIAL_RECENT_FILES);
-      setSharedNotices([]);
+      if (!refreshing) setSharedNotices([]);
       setNoticeFlags({});
       setCalendarEvents(INITIAL_CALENDAR_EVENTS);
       setChecklist(INITIAL_CHECKLIST);
@@ -361,15 +375,17 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     void (async () => {
       const { data, error } = await supabase
         .from('profiles')
-        .select('display_name, preferences, workspace')
+        .select('display_name, preferences, workspace, updated_at')
         .eq('id', userId)
         .maybeSingle();
       if (cancelled) return;
       if (error || !data) {
         // Never mark as loaded here: saving now would overwrite the stored workspace.
-        setWorkspaceStatus('error');
+        if (!refreshing) setWorkspaceStatus('error');
         return;
       }
+      generationRef.current += 1;
+      versionRef.current = data.updated_at;
       reset();
       setProfileName(data.display_name);
       const prefs = data.preferences;
@@ -437,6 +453,29 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
+  }, [userId, reloadCount]);
+
+  // Coming back to the tab: pick up changes made on another device.
+  useEffect(() => {
+    if (!userId) return;
+    const onVisible = async () => {
+      if (document.visibilityState !== 'visible') return;
+      // getUser asks the server, so a semester changed elsewhere shows up too.
+      void supabase.auth.getUser().then(({ data }) => {
+        if (data.user) setSemester(parseSemester(data.user.user_metadata['semester']));
+      });
+      await saveQueueRef.current;
+      const { data } = await supabase
+        .from('profiles')
+        .select('updated_at')
+        .eq('id', userId)
+        .maybeSingle();
+      if (data && loadedForRef.current === userId && data.updated_at !== versionRef.current) {
+        setReloadCount((n) => n + 1);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [userId]);
 
   useEffect(() => {
@@ -470,12 +509,24 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       checklist,
     } as unknown as Json;
     const prefs = preferences as unknown as NonNullable<Json>;
+    const generation = generationRef.current;
     saveQueueRef.current = saveQueueRef.current.then(async () => {
-      const { error } = await supabase
+      if (generation !== generationRef.current) return;
+      // Only writes if nobody else has saved since we loaded.
+      const { data, error } = await supabase
         .from('profiles')
         .update({ workspace, preferences: prefs })
-        .eq('id', userId);
+        .eq('id', userId)
+        .eq('updated_at', versionRef.current)
+        .select('updated_at')
+        .maybeSingle();
       if (error) showToast('Could not save your changes. Check your connection.');
+      else if (data) versionRef.current = data.updated_at;
+      else {
+        generationRef.current += 1;
+        setReloadCount((n) => n + 1);
+        showToast('Updated from another device. Please redo your last change.');
+      }
     });
   }, [
     workspaceStatus,
@@ -655,6 +706,15 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  const updateSemester = useCallback(
+    async (next: number) => {
+      const { error } = await supabase.auth.updateUser({ data: { semester: next } });
+      if (error) showToast('Could not save your semester. Check your connection.');
+      else setSemester(next);
+    },
+    [showToast]
+  );
 
   const signOut = useCallback(async () => {
     await queryClient.cancelQueries();
@@ -1265,7 +1325,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   // The chosen look applies once we know whose it is; signed out is always standard.
   useEffect(() => {
     if (workspaceStatus === 'ready') applyTheme(preferences.theme);
-    else if (authReady && !signedIn) applyTheme('standard');
+    else if (authReady && !signedIn) applyTheme('light');
   }, [workspaceStatus, authReady, signedIn, preferences.theme]);
 
   const updatePreferences = useCallback(
@@ -1301,6 +1361,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       firstName,
       initials,
       signOut,
+      semester,
+      updateSemester,
       workspaceStatus,
       subjects,
       schedule: todaySchedule,
@@ -1349,6 +1411,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       firstName,
       initials,
       signOut,
+      semester,
+      updateSemester,
       workspaceStatus,
       subjects,
       todaySchedule,

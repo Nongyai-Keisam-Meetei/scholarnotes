@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { Check, CloudUpload, X } from 'lucide-react';
 import type { ResourceCategory, SubjectCode } from '@/lib/scholar-data';
 import { ACCEPTED_FILES, MAX_IMAGES_PER_SET, formatSize, imageSetProblem } from '@/lib/drive-files';
@@ -23,6 +23,7 @@ export function UploadMaterialModal({
   includeMisc = true,
   onUploaded,
 }: UploadMaterialModalProps) {
+  const reduceMotion = useReducedMotion();
   const { subjects, uploadResource, showToast } = useScholar();
   const [subject, setSubject] = useState<SubjectCode>(defaultSubject);
   const [category, setCategory] = useState<ResourceCategory>('notes');
@@ -88,7 +89,10 @@ export function UploadMaterialModal({
         if (e.target === e.currentTarget && phase === 'idle') onClose();
       }}
     >
-      <form
+      <motion.form
+        initial={reduceMotion ? false : { opacity: 0, scale: 0.9, y: 32 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 26 }}
         onSubmit={handlePublish}
         className="relative overflow-hidden bg-light-surface-container-lowest border border-light-outline-variant rounded w-full max-w-md p-6 flex flex-col gap-5 shadow-lg"
       >
@@ -297,7 +301,7 @@ export function UploadMaterialModal({
             Publish to subject
           </button>
         </div>
-      </form>
+      </motion.form>
     </div>
   );
 }

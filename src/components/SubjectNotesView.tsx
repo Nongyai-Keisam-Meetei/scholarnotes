@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import { useSearch } from '@tanstack/react-router';
 import {
@@ -56,6 +56,7 @@ const iconNudge =
   'w-3.5 h-3.5 transition-transform duration-150 group-hover/action:scale-110 motion-reduce:transform-none';
 
 export function SubjectNotesView() {
+  const reduceMotion = useReducedMotion();
   const search = useSearch({ from: '/_authenticated/subject-notes' });
   const {
     subjects,
@@ -730,15 +731,19 @@ export function SubjectNotesView() {
       </div>
 
       {/* Phones and tablets: upload floats above the Profile tab */}
-      <button
+      <motion.button
+        initial={reduceMotion ? false : { opacity: 0, scale: 0, y: 24 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        whileTap={{ scale: 0.9 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 22, delay: 0.2 }}
         type="button"
         onClick={() => setUploadOpen(true)}
         aria-label="Upload material"
         title="Upload material"
-        className="lg:hidden fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 inline-flex items-center justify-center w-14 h-14 rounded-full bg-light-secondary text-light-on-secondary shadow-lg transition-transform duration-150 active:scale-90 motion-reduce:transform-none"
+        className="lg:hidden fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 inline-flex items-center justify-center w-14 h-14 rounded-full bg-light-secondary text-light-on-secondary shadow-lg"
       >
         <FileUp className="w-6 h-6" aria-hidden="true" />
-      </button>
+      </motion.button>
 
       <RenameNoteModal
         item={renaming}

@@ -7,13 +7,8 @@ import { AppShell } from './AppShell';
 import { PushSetting } from './PushSetting';
 import { useScholar } from './ScholarProvider';
 import { WeeklyScheduleEditor } from './WeeklyScheduleEditor';
-import type { ThemeName } from '@/lib/theme';
+import { SEMESTERS } from '@/lib/semester';
 
-const THEME_OPTIONS: { value: ThemeName; label: string }[] = [
-  { value: 'standard', label: 'Standard' },
-  { value: 'clay', label: 'Clay' },
-  { value: 'glass', label: 'Glass' },
-];
 
 export function ProfileView() {
   const navigate = useNavigate();
@@ -25,6 +20,8 @@ export function ProfileView() {
     preferences,
     updatePreferences,
     signOut,
+    semester,
+    updateSemester,
   } = useScholar();
 
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
@@ -40,7 +37,7 @@ export function ProfileView() {
       {/* Page Header */}
       <header className="flex flex-col gap-1 border-b border-light-outline-variant pb-6">
         <p className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-          Student Account · 1st Year
+          Student Account{semester ? ` · Year ${Math.ceil(semester / 2)}` : ''}
         </p>
         <div className="flex items-center justify-between gap-3">
           <h1 className="font-headline text-headline-lg text-light-on-surface min-w-0">
@@ -98,11 +95,29 @@ export function ProfileView() {
             </div>
           </div>
 
+          <label className="flex items-center justify-between gap-3">
+            <span className="font-headline text-title-md text-light-on-surface">Semester</span>
+            <select
+              value={semester ?? ''}
+              onChange={(e) => void updateSemester(Number(e.target.value))}
+              className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface"
+            >
+              <option value="" disabled>
+                Not set
+              </option>
+              {SEMESTERS.map((n) => (
+                <option key={n} value={n}>
+                  Semester {n}
+                </option>
+              ))}
+            </select>
+          </label>
+
           {/* Enrolled Subjects */}
           <details className="group">
             <summary className="flex items-center justify-between gap-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
               <h3 className="font-headline text-title-md text-light-on-surface">
-                Enrolled subjects · Fall &apos;26
+                Enrolled subjects{semester ? ` · Semester ${semester}` : ''}
               </h3>
               <span className="flex items-center gap-2 font-mono text-label-sm text-light-on-surface-variant">
                 {subjects.length}
@@ -146,48 +161,15 @@ export function ProfileView() {
           <WeeklyScheduleEditor />
 
           {/* Theme */}
-          <div className="flex flex-col gap-3 pt-4 border-t border-light-outline-variant">
-            <h3
-              id="theme-heading"
-              className="font-headline text-title-md text-light-on-surface"
-            >
-              Theme
-            </h3>
-            <div
-              role="radiogroup"
-              aria-labelledby="theme-heading"
-              className="flex gap-3"
-            >
-              {THEME_OPTIONS.map((option) => {
-                const selected = preferences.theme === option.value;
-                return (
-                  <label
-                    key={option.value}
-                    title={option.label}
-                    className={`w-14 p-1 rounded-lg border cursor-pointer transition-colors duration-100 has-focus-visible:outline-2 has-focus-visible:outline-light-secondary ${
-                      selected
-                        ? 'border-light-secondary ring-2 ring-light-secondary'
-                        : 'border-light-outline-variant hover:border-light-outline'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="theme"
-                      value={option.value}
-                      aria-label={option.label}
-                      checked={selected}
-                      onChange={() => updatePreferences({ theme: option.value })}
-                      className="sr-only"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className={`block theme-swatch theme-swatch-small theme-swatch-${option.value}`}
-                    />
-                  </label>
-                );
-              })}
-            </div>
-          </div>
+          <label className="flex items-center justify-between gap-3 cursor-pointer">
+            <span className="font-headline text-title-md text-light-on-surface">Dark mode</span>
+            <input
+              type="checkbox"
+              checked={preferences.theme === 'dark'}
+              onChange={(e) => updatePreferences({ theme: e.target.checked ? 'dark' : 'light' })}
+              className="w-5 h-5"
+            />
+          </label>
 
           {/* Study & Notification Preferences */}
           <div className="flex flex-col gap-3 pt-4 border-t border-light-outline-variant">
