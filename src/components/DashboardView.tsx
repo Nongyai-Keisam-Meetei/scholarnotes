@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import {
   Download,
-  ExternalLink,
   FileUp,
   FolderOpen,
   Search,
@@ -549,25 +548,13 @@ export function DashboardView() {
               </p>
             </div>
             <div className="flex items-center justify-between gap-3 flex-wrap">
-              {previewFile.hasFullPdf ? (
-                <Link
-                  to="/pdf-viewer"
-                  onClick={() => setPreviewFile(null)}
-                  className="inline-flex items-center gap-1.5 font-label text-label-md text-light-secondary hover:underline"
-                >
-                  <ExternalLink className="w-4 h-4" aria-hidden="true" />
-                  <span>Open full PDF viewer</span>
-                </Link>
-              ) : (
-                <Link
-                  to="/subject-notes" search={{ subject: previewFile.subject }}
-                  onClick={() => setPreviewFile(null)}
-                  className="inline-flex items-center gap-1.5 font-label text-label-md text-light-secondary hover:underline"
-                >
-                  <span>Open in {previewFile.subject} library</span>
-                </Link>
-              )}
-              <div className="flex items-center gap-3">
+              <Link
+                to="/subject-notes" search={{ subject: previewFile.subject }}
+                onClick={() => setPreviewFile(null)}
+                className="inline-flex items-center gap-1.5 font-label text-label-md text-light-secondary hover:underline"
+              >
+                <span>Open in {previewFile.subject} library</span>
+              </Link>              <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setPreviewFile(null)}

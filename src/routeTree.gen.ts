@@ -16,7 +16,6 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticated/calendar'
 import { Route as AuthenticatedNoticeBoardRouteImport } from './routes/_authenticated/notice-board'
-import { Route as AuthenticatedPdfViewerRouteImport } from './routes/_authenticated/pdf-viewer'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedSubjectNotesRouteImport } from './routes/_authenticated/subject-notes'
 
@@ -55,11 +54,6 @@ const AuthenticatedNoticeBoardRoute =
     path: '/notice-board',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedPdfViewerRoute = AuthenticatedPdfViewerRouteImport.update({
-  id: '/pdf-viewer',
-  path: '/pdf-viewer',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -79,7 +73,6 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/calendar': typeof AuthenticatedCalendarRoute
   '/notice-board': typeof AuthenticatedNoticeBoardRoute
-  '/pdf-viewer': typeof AuthenticatedPdfViewerRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/subject-notes': typeof AuthenticatedSubjectNotesRoute
 }
@@ -89,7 +82,6 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/calendar': typeof AuthenticatedCalendarRoute
   '/notice-board': typeof AuthenticatedNoticeBoardRoute
-  '/pdf-viewer': typeof AuthenticatedPdfViewerRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/subject-notes': typeof AuthenticatedSubjectNotesRoute
   '/': typeof AuthenticatedIndexRoute
@@ -102,7 +94,6 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/_authenticated/calendar': typeof AuthenticatedCalendarRoute
   '/_authenticated/notice-board': typeof AuthenticatedNoticeBoardRoute
-  '/_authenticated/pdf-viewer': typeof AuthenticatedPdfViewerRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/subject-notes': typeof AuthenticatedSubjectNotesRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
@@ -116,7 +107,6 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/calendar'
     | '/notice-board'
-    | '/pdf-viewer'
     | '/profile'
     | '/subject-notes'
   fileRoutesByTo: FileRoutesByTo
@@ -126,7 +116,6 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/calendar'
     | '/notice-board'
-    | '/pdf-viewer'
     | '/profile'
     | '/subject-notes'
     | '/'
@@ -138,7 +127,6 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/_authenticated/calendar'
     | '/_authenticated/notice-board'
-    | '/_authenticated/pdf-viewer'
     | '/_authenticated/profile'
     | '/_authenticated/subject-notes'
     | '/_authenticated/'
@@ -202,13 +190,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedNoticeBoardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/pdf-viewer': {
-      id: '/_authenticated/pdf-viewer'
-      path: '/pdf-viewer'
-      fullPath: '/pdf-viewer'
-      preLoaderRoute: typeof AuthenticatedPdfViewerRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/profile': {
       id: '/_authenticated/profile'
       path: '/profile'
@@ -229,7 +210,6 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedCalendarRoute: typeof AuthenticatedCalendarRoute
   AuthenticatedNoticeBoardRoute: typeof AuthenticatedNoticeBoardRoute
-  AuthenticatedPdfViewerRoute: typeof AuthenticatedPdfViewerRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedSubjectNotesRoute: typeof AuthenticatedSubjectNotesRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
@@ -238,7 +218,6 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCalendarRoute: AuthenticatedCalendarRoute,
   AuthenticatedNoticeBoardRoute: AuthenticatedNoticeBoardRoute,
-  AuthenticatedPdfViewerRoute: AuthenticatedPdfViewerRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedSubjectNotesRoute: AuthenticatedSubjectNotesRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,

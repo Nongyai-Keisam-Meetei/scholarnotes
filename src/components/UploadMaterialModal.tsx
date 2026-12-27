@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { Check, CloudUpload, X } from 'lucide-react';
+import { Camera, Check, CloudUpload, X } from 'lucide-react';
 import type { ResourceCategory, SubjectCode } from '@/lib/scholar-data';
-import { ACCEPTED_FILES, MAX_IMAGES_PER_SET, formatSize, imageSetProblem } from '@/lib/drive-files';
+import { ACCEPTED_FILES, MAX_IMAGES_PER_SET, formatSize, imageSetProblem, isImageFile } from '@/lib/drive-files';
 import type { UploadProgress } from '@/lib/upload-progress';
+import { CameraCapture } from './CameraCapture';
 import { useScholar } from './ScholarProvider';
 
 interface UploadMaterialModalProps {
@@ -32,6 +33,7 @@ export function UploadMaterialModal({
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   // 'sending' and 'done' play the upload animation before the modal closes.
   const [phase, setPhase] = useState<'idle' | 'sending' | 'done'>('idle');
+  const [cameraOpen, setCameraOpen] = useState(false);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(
@@ -44,6 +46,17 @@ export function UploadMaterialModal({
   if (!open) return null;
 
   const percent = Math.round((progress?.fraction ?? 0) * 100);
+
+  // Photos join images already picked; any other kind of file is replaced.
+  const keptImages = selectedFiles.every((file) => isImageFile(file.name)) ? selectedFiles : [];
+
+  const addPhotos = (photos: File[]) => {
+    setCameraOpen(false);
+    const files = [...keptImages, ...photos];
+    const problem = imageSetProblem(files);
+    if (problem) showToast(problem);
+    else setSelectedFiles(files);
+  };
 
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -259,6 +272,15 @@ export function UploadMaterialModal({
               }}
             />
           </label>
+          <button
+            type="button"
+            onClick={() => setCameraOpen(true)}
+            disabled={keptImages.length >= MAX_IMAGES_PER_SET}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded border border-light-outline-variant text-label-lg font-label text-light-on-surface hover:bg-light-surface-container-low transition-colors disabled:opacity-40"
+          >
+            <Camera className="w-[18px] h-[18px]" aria-hidden="true" />
+            Take from camera
+          </button>
           {selectedFiles.length > 1 && (
             <ul className="flex flex-col gap-1 max-h-32 overflow-y-auto scrollbar-thin rounded border border-light-outline-variant bg-light-surface px-3 py-2">
               {selectedFiles.map((file, index) => (
@@ -302,6 +324,13 @@ export function UploadMaterialModal({
           </button>
         </div>
       </motion.form>
+      {cameraOpen && (
+        <CameraCapture
+          limit={MAX_IMAGES_PER_SET - keptImages.length}
+          onDone={addPhotos}
+          onCancel={() => setCameraOpen(false)}
+        />
+      )}
     </div>
   );
 }

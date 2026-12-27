@@ -687,29 +687,9 @@ export function SubjectNotesView() {
                     {previewItem.codeSnippet}
                   </pre>
                 )}
-                {previewItem.hasFullPdf && (
-                  <div className="mt-auto pt-2">
-                    <Link
-                      to="/pdf-viewer"
-                      className="inline-flex items-center gap-1.5 font-label text-label-md text-light-secondary hover:underline"
-                    >
-                      <ExternalLink className="w-4 h-4" aria-hidden="true" />
-                      <span>Open interactive 6-page PDF viewer</span>
-                    </Link>
-                  </div>
-                )}
               </div>
 
               <div className="flex flex-col gap-2 pt-2 shrink-0">
-                {previewItem.hasFullPdf && (
-                  <Link
-                    to="/pdf-viewer"
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-100 whitespace-nowrap"
-                  >
-                    <ExternalLink className="w-4 h-4" aria-hidden="true" />
-                    <span className="font-label text-label-lg">Open Full Viewer</span>
-                  </Link>
-                )}
                 <button
                   type="button"
                   onClick={() => handleDownload(previewItem)}

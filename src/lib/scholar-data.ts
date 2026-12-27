@@ -96,7 +96,6 @@ export interface ResourceItem {
   driveFileId?: string;
   /** Set when several images were uploaded together: every image, in order. The first one is also `driveFileId`. */
   images?: SharedImage[];
-  hasFullPdf?: boolean;
   externalUrl?: string;
   codeSnippet?: string | undefined;
   codeLanguage?: string | undefined;
@@ -118,7 +117,6 @@ export interface RecentFile {
   previewMeta: string;
   previewBody: string;
   fileName: string;
-  hasFullPdf?: boolean;
 }
 
 export type NoticeCategory = 'exam' | 'deadline' | 'dept';

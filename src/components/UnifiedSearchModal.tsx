@@ -20,7 +20,7 @@ interface SearchEntry {
   subtitle: string;
   badge: string;
   badgeClass: string;
-  to: '/pdf-viewer' | '/subject-notes' | '/notice-board' | '/calendar';
+  to: '/subject-notes' | '/notice-board' | '/calendar';
   subject?: string;
   icon: React.ReactNode;
 }
@@ -60,9 +60,7 @@ export function UnifiedSearchModal() {
       id: `s-${r.id}`,
       scope: 'notes',
       title: r.title,
-      subtitle: r.hasFullPdf
-        ? `${r.subject} · Class Notes · Demo PDF Viewer`
-        : r.meta,
+      subtitle: r.meta,
       badge: r.category === 'books' ? 'Book' : r.category === 'misc' ? r.badgeLabel : 'PDF',
       badgeClass:
         r.category === 'books'
@@ -70,9 +68,8 @@ export function UnifiedSearchModal() {
           : r.category === 'misc'
             ? 'bg-light-surface-container text-light-on-surface-variant'
             : 'bg-pale-sky text-light-on-secondary-container',
-      ...(r.hasFullPdf
-        ? { to: '/pdf-viewer' as const }
-        : { to: '/subject-notes' as const, subject: r.subject }),
+      to: '/subject-notes',
+      subject: r.subject,
       icon:
         r.category === 'books' ? (
           <BookOpen className="w-[18px] h-[18px] text-light-secondary shrink-0" aria-hidden="true" />
