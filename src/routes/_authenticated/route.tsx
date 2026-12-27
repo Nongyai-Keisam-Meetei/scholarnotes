@@ -3,6 +3,7 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { AppSkeleton } from "@/components/AppSkeleton";
 import { DownloadToast } from "@/components/DownloadToast";
 import { OfflineSupport } from "@/components/OfflineSupport";
+import { Haptics } from "@/components/Haptics";
 import { useScholar } from "@/components/ScholarProvider";
 import { supabase } from "@/integrations/supabase/client";
 import { isOffline, storedUser } from "@/lib/offline";
@@ -30,6 +31,7 @@ function AuthenticatedLayout() {
     <>
       <Outlet />
       <DownloadToast />
+      <Haptics />
       <OfflineSupport />
     </>
   );

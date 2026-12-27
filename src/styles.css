@@ -335,3 +335,26 @@ html.dark {
 :is(a, button, li, article, label, div).bg-light-surface:is(.rounded, .rounded-md, .rounded-lg) {
   border-radius: 12px;
 }
+
+/* Feel like an app: no text selection, press-and-hold menus or tap flashes. */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Typing fields must stay selectable, or text can't be edited. */
+input,
+textarea,
+[contenteditable='true'] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* No dragging ghost images of links and pictures. */
+a,
+img {
+  -webkit-user-drag: none;
+}
