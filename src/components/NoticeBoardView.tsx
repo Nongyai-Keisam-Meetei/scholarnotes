@@ -112,7 +112,7 @@ export function NoticeBoardView() {
       <header className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-light-outline-variant pb-6">
         <div className="flex flex-col gap-1 shrink-0">
           <p className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-            Academic Bulletins{semester ? ` · Semester ${semester}` : ''}
+            Academic Bulletins
           </p>
           <div className="flex items-center justify-between gap-3">
             <h1 className="font-headline text-headline-lg text-light-on-surface">Notice Board</h1>

@@ -149,9 +149,6 @@ export function CalendarView() {
       {/* Page Header & Unified Search */}
       <header className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-light-outline-variant pb-6">
         <div className="flex flex-col gap-1 shrink-0">
-          <p className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-            {displayName} · Personal Schedule &amp; Deadlines
-          </p>
           <div className="flex items-center justify-between gap-3">
             <h1 className="font-headline text-headline-lg text-light-on-surface">Calendar</h1>
           <button
@@ -314,7 +311,7 @@ export function CalendarView() {
               <span className="inline-flex items-center gap-1.5 font-mono text-label-sm text-light-on-surface-variant">
                 <span className="w-2 h-2 rounded-full bg-icy-blue" /> Activity
               </span>
-              <span className="flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1.5 font-mono text-label-sm text-light-on-surface-variant">
                 <span className="w-2 h-2 rounded-full bg-success" /> Holiday
               </span>
             </div>
@@ -377,6 +374,7 @@ export function CalendarView() {
                         {day}
                         {isToday && <span className="hidden sm:inline"> · Today</span>}
                       </span>
+                      <span className="flex w-full items-center gap-1 sm:flex-col sm:items-stretch">
                       {dayEvents.slice(0, 2).map((ev) => {
                         const chipClass =
                           ev.type === 'holiday'
@@ -394,15 +392,16 @@ export function CalendarView() {
                           <span
                             key={ev.id}
                             title={ev.chipLabel}
-                            className={`h-1.5 w-full rounded-full overflow-hidden text-transparent sm:h-auto sm:rounded-sm sm:px-1.5 sm:py-0.5 sm:truncate sm:font-mono sm:text-label-sm ${chipClass}`}
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full overflow-hidden text-transparent sm:h-auto sm:w-full sm:rounded-sm sm:px-1.5 sm:py-0.5 sm:truncate sm:font-mono sm:text-label-sm ${chipClass}`}
                           >
                             {ev.chipLabel}
                           </span>
                         );
                       })}
+                      </span>
                       {dayEvents.length > 2 && (
                         <span className="font-mono text-[10px] text-light-on-surface-variant">
-                          +{dayEvents.length - 2} more
+                          +{dayEvents.length - 2}<span className="hidden sm:inline"> more</span>
                         </span>
                       )}
                     </button>
