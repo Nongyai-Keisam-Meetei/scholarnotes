@@ -1,5 +1,6 @@
 import { INSTITUTE_EVENTS } from '@/lib/academic-calendar';
 import { clearSavedImages } from '@/lib/image-cache';
+import { isYouTubeUrl, safeUrl } from '@/lib/links';
 import { parseSemester } from '@/lib/semester';
 import { applyTheme, parseTheme } from '@/lib/theme';
 import React, {
@@ -126,6 +127,7 @@ interface ScholarContextValue {
     title: string;
     onProgress?: (progress: UploadProgress) => void;
   }) => Promise<string | null>;
+  shareLink: (input: { url: string; subject: SubjectCode; title: string }) => Promise<string | null>;
   setWeeklyClasses: (classes: WeeklyClass[]) => void;
   setCourses: (courses: Course[]) => void;
   /** Changes the title of a note the student uploaded. Returns false if it couldn't be saved. */
@@ -982,6 +984,48 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     [displayName, showToast]
   );
 
+  /** Adds a video or website to the shared library. No file goes to Drive. */
+  const shareLink = useCallback(
+    async (input: { url: string; subject: SubjectCode; title: string }) => {
+      const url = safeUrl(input.url);
+      if (!url || !userId) {
+        showToast('Enter a valid web address.');
+        return null;
+      }
+      const video = isYouTubeUrl(url);
+      const badgeLabel = video ? 'Video' : 'Website';
+      const site = new URL(url).hostname.replace(/^www\./, '');
+      const item = {
+        subject: input.subject,
+        category: 'misc',
+        badgeLabel,
+        badgeTone: video ? 'youtube' : 'website',
+        title: input.title || site,
+        meta: `${input.subject} · by ${displayName} · ${site}`,
+        previewMeta: `${input.subject} · ${badgeLabel} · ${displayName}`,
+        previewBody: url,
+        pageLabel: badgeLabel.toUpperCase(),
+        fileName: '',
+        externalUrl: url,
+      };
+      sharedEditsRef.current += 1;
+      const { data, error } = await supabase
+        .from('shared_resources')
+        .insert({ uploader_id: userId, subject: input.subject, item })
+        .select('id, uploader_id, item, created_at')
+        .single();
+      sharedEditsRef.current += 1;
+      const saved = data && toResourceItem(data, Date.now());
+      if (error || !saved) {
+        showToast("Couldn't share that link. Please try again.");
+        return null;
+      }
+      setSharedResources((prev) => [saved, ...prev.filter((r) => r.id !== saved.id)]);
+      return saved.id;
+    },
+    [userId, displayName, showToast]
+  );
+
   const deleteResource = useCallback(
     (id: string) => {
       const target = sharedResources.find((item) => item.id === id);
@@ -1383,6 +1427,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       toggleClassNotHeld,
       addResource,
       uploadResource,
+      shareLink,
       deleteResource,
       recordRecentFile,
       renameResource,
@@ -1433,6 +1478,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       toggleClassNotHeld,
       addResource,
       uploadResource,
+      shareLink,
       deleteResource,
       recordRecentFile,
       renameResource,

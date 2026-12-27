@@ -1,3 +1,4 @@
+import { resourceKind } from '@/lib/library-filters';
 import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import {
@@ -107,7 +108,9 @@ export function DashboardView() {
 
   const handleOpen = (file: RecentFile, item: ResourceItem) => {
     recordRecentFile(item);
-    if (item.driveFileId && isImageFile(item.fileName)) {
+    if (item.externalUrl) {
+      window.open(item.externalUrl, '_blank', 'noopener,noreferrer');
+    } else if (item.driveFileId && isImageFile(item.fileName)) {
       setViewingImage(item);
     } else if (item.driveFileId && isPdfFile(item.fileName)) {
       showToast(`Opening ${item.fileName}...`);
@@ -348,16 +351,16 @@ export function DashboardView() {
                     onClick={() => handleOpen(file, item)}
                     className="px-2.5 py-1 rounded border border-light-outline-variant text-label-md font-label text-light-on-surface hover:bg-light-surface-container transition-colors whitespace-nowrap"
                   >
-                    View
+                    {!item.externalUrl ? 'View' : resourceKind(item) === 'youtube' ? 'Watch video' : 'Learn'}
                   </button>
-                  <button
+                  {!item.externalUrl && <button
                     type="button"
                     onClick={() => handleDownload(file)}
                     aria-label={`Download ${item.title}`}
                     className="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container transition-colors"
                   >
                     <Download className="w-4 h-4" aria-hidden="true" />
-                  </button>
+                  </button>}
                 </div>
               </div>
             ))}

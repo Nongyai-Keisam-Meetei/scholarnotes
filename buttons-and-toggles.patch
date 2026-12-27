@@ -1,0 +1,138 @@
+diff --git a/src/components/CalendarView.tsx b/src/components/CalendarView.tsx
+index 2944af4..021e919 100644
+--- a/src/components/CalendarView.tsx
++++ b/src/components/CalendarView.tsx
+@@ -279,26 +279,28 @@ export function CalendarView() {
+           aria-label="Monthly calendar"
+           className="lg:col-span-8 bg-light-surface-container-lowest border border-light-outline-variant rounded p-3 sm:p-6 flex flex-col gap-5"
+         >
+-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+-            <div className="flex items-center flex-wrap gap-2 sm:gap-3">
+-              <h2 className="font-headline text-headline-md text-light-on-surface">
++          <div className="flex flex-col gap-3">
++            <div className="flex items-center justify-between gap-2">
++              <h2 className="min-w-0 truncate font-headline text-title-lg sm:text-headline-md text-light-on-surface">
+                 {new Date(view.year, view.month, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
+               </h2>
+-              {[
+-                { label: '‹', aria: 'Previous month', onClick: () => shiftMonth(-1) },
+-                { label: 'Today', aria: 'Go to today', onClick: () => showDay(today) },
+-                { label: '›', aria: 'Next month', onClick: () => shiftMonth(1) },
+-              ].map((b) => (
+-                <button
+-                  key={b.aria}
+-                  type="button"
+-                  aria-label={b.aria}
+-                  onClick={b.onClick}
+-                  className="min-w-8 h-8 px-2 rounded border border-light-outline-variant font-label text-label-md text-light-on-surface hover:bg-light-surface-container-low transition-colors"
+-                >
+-                  {b.label}
+-                </button>
+-              ))}
++              <div className="flex shrink-0 items-center gap-1 sm:gap-2">
++                {[
++                  { label: '‹', aria: 'Previous month', onClick: () => shiftMonth(-1) },
++                  { label: 'Today', aria: 'Go to today', onClick: () => showDay(today) },
++                  { label: '›', aria: 'Next month', onClick: () => shiftMonth(1) },
++                ].map((b) => (
++                  <button
++                    key={b.aria}
++                    type="button"
++                    aria-label={b.aria}
++                    onClick={b.onClick}
++                    className="min-w-8 h-8 px-2 rounded border border-light-outline-variant font-label text-label-md text-light-on-surface hover:bg-light-surface-container-low transition-colors"
++                  >
++                    {b.label}
++                  </button>
++                ))}
++              </div>
+             </div>
+             <div className="flex items-center gap-3 flex-wrap">
+               <span className="inline-flex items-center gap-1.5 font-mono text-label-sm text-light-on-surface-variant">
+diff --git a/src/components/ProfileView.tsx b/src/components/ProfileView.tsx
+index 0e10800..ba56325 100644
+--- a/src/components/ProfileView.tsx
++++ b/src/components/ProfileView.tsx
+@@ -6,6 +6,7 @@ import { ConfirmDialog } from './ConfirmDialog';
+ import { AppShell } from './AppShell';
+ import { PushSetting } from './PushSetting';
+ import { useScholar } from './ScholarProvider';
++import { Switch } from './ui/switch';
+ import { WeeklyScheduleEditor } from './WeeklyScheduleEditor';
+ import { SEMESTERS } from '@/lib/semester';
+ 
+@@ -163,11 +164,9 @@ export function ProfileView() {
+           {/* Theme */}
+           <label className="flex items-center justify-between gap-3 cursor-pointer">
+             <span className="font-headline text-title-md text-light-on-surface">Dark mode</span>
+-            <input
+-              type="checkbox"
++            <Switch
+               checked={preferences.theme === 'dark'}
+-              onChange={(e) => updatePreferences({ theme: e.target.checked ? 'dark' : 'light' })}
+-              className="w-5 h-5"
++              onCheckedChange={(on) => updatePreferences({ theme: on ? 'dark' : 'light' })}
+             />
+           </label>
+ 
+@@ -186,13 +185,11 @@ export function ProfileView() {
+                   Warn when any class drops below 80% attendance.
+                 </div>
+               </div>
+-              <input
+-                type="checkbox"
++              <Switch
+                 checked={preferences.attendanceAlerts}
+-                onChange={(e) =>
+-                  updatePreferences({ attendanceAlerts: e.target.checked })
++                onCheckedChange={(on) =>
++                  updatePreferences({ attendanceAlerts: on })
+                 }
+-                className="rounded-sm border-light-outline text-light-primary focus:ring-0"
+               />
+             </label>
+             <label className="flex items-center justify-between gap-4 p-3 rounded border border-light-outline-variant bg-light-surface cursor-pointer hover:bg-light-surface-container-low transition-colors">
+@@ -205,13 +202,11 @@ export function ProfileView() {
+                   subjects.
+                 </div>
+               </div>
+-              <input
+-                type="checkbox"
++              <Switch
+                 checked={preferences.uploadNotifications}
+-                onChange={(e) =>
+-                  updatePreferences({ uploadNotifications: e.target.checked })
++                onCheckedChange={(on) =>
++                  updatePreferences({ uploadNotifications: on })
+                 }
+-                className="rounded-sm border-light-outline text-light-primary focus:ring-0"
+               />
+             </label>
+           </div>
+diff --git a/src/components/PushSetting.tsx b/src/components/PushSetting.tsx
+index 9c2a95e..9b5fa61 100644
+--- a/src/components/PushSetting.tsx
++++ b/src/components/PushSetting.tsx
+@@ -1,6 +1,7 @@
+ import { useEffect, useState } from 'react';
+ import { disablePush, enablePush, pushState, type PushState } from '@/lib/push';
+ import { useScholar } from './ScholarProvider';
++import { Switch } from './ui/switch';
+ 
+ const HINTS: Record<PushState, string> = {
+   unconfigured: 'Not set up yet: VITE_VAPID_PUBLIC_KEY is missing.',
+@@ -48,12 +49,10 @@ export function PushSetting() {
+           {state ? HINTS[state] : 'Checking…'}
+         </div>
+       </div>
+-      <input
+-        type="checkbox"
++      <Switch
+         checked={state === 'on'}
+         disabled={busy || (state !== 'on' && state !== 'off')}
+-        onChange={(e) => void toggle(e.target.checked)}
+-        className="rounded-sm border-light-outline text-light-primary focus:ring-0"
++        onCheckedChange={(on) => void toggle(on)}
+       />
+     </label>
+   );

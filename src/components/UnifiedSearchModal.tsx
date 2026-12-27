@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import {
-  BookOpen,
   Calendar,
   FileText,
   Megaphone,
@@ -61,7 +60,7 @@ export function UnifiedSearchModal() {
       scope: 'notes',
       title: r.title,
       subtitle: r.meta,
-      badge: r.category === 'books' ? 'Book' : r.category === 'misc' ? r.badgeLabel : 'PDF',
+      badge: r.category === 'books' ? 'Book' : r.category === 'misc' || r.externalUrl ? r.badgeLabel : 'PDF',
       badgeClass:
         r.category === 'books'
           ? 'bg-icy-blue text-light-on-tertiary-container'
@@ -70,12 +69,9 @@ export function UnifiedSearchModal() {
             : 'bg-pale-sky text-light-on-secondary-container',
       to: '/subject-notes',
       subject: r.subject,
-      icon:
-        r.category === 'books' ? (
-          <BookOpen className="w-[18px] h-[18px] text-light-secondary shrink-0" aria-hidden="true" />
-        ) : (
-          <FileText className="w-[18px] h-[18px] text-light-secondary shrink-0" aria-hidden="true" />
-        ),
+      icon: (
+        <FileText className="w-[18px] h-[18px] text-light-secondary shrink-0" aria-hidden="true" />
+      ),
     }));
 
     const subjectEntries: SearchEntry[] = subjects.map((s) => {

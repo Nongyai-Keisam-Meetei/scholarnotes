@@ -1,3 +1,4 @@
+import { isYouTubeUrl } from './links';
 import type { ResourceCategory, ResourceItem, SubjectCode } from './scholar-data';
 
 export type SubjectFilter = 'all' | SubjectCode;
@@ -118,22 +119,21 @@ export function filterResources(
   );
 }
 
-export type ResourceKind = 'book' | 'slides' | 'pdf' | 'note' | 'link' | 'file';
+export type ResourceKind = 'slides' | 'pdf' | 'image' | 'note' | 'youtube' | 'link' | 'file';
 
 /**
- * Which logo a note gets in the library. The shelf it was filed under wins for books and
- * slides, then the file itself decides (PDF), and everything else a student typed or
- * photographed is a note.
+ * Which logo a note gets in the library. Links are told apart by their address and files by
+ * their type; anything filed under slides counts as slides.
  */
 export function resourceKind(
   item: Pick<ResourceItem, 'category' | 'fileName' | 'externalUrl'>
 ): ResourceKind {
-  if (item.category === 'books') return 'book';
+  if (item.externalUrl) return isYouTubeUrl(item.externalUrl) ? 'youtube' : 'link';
   const type = resourceFileType(item);
   if (item.category === 'slides' || type === 'slides') return 'slides';
   if (type === 'pdf') return 'pdf';
-  if (type === 'link') return 'link';
-  if (item.category === 'notes' || type === 'image' || type === 'document') return 'note';
+  if (type === 'image') return 'image';
+  if (item.category === 'notes' || type === 'document') return 'note';
   return 'file';
 }
 

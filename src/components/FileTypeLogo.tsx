@@ -1,4 +1,4 @@
-import { BookOpen, File as FileIcon, Link2 } from 'lucide-react';
+import { File as FileIcon, Globe, Play } from 'lucide-react';
 import type { ResourceKind } from '@/lib/library-filters';
 
 const TILE =
@@ -40,7 +40,7 @@ function PageWithText() {
   );
 }
 
-/** The logo tile on a library card: PDF, PPT, a document for notes, a book, a link or any other file. */
+/** The logo tile on a library card: PDF, PPT, JPG, a document, a video, a website or any other file. */
 export function FileTypeLogo({ kind }: { kind: ResourceKind }) {
   switch (kind) {
     case 'pdf':
@@ -70,18 +70,30 @@ export function FileTypeLogo({ kind }: { kind: ResourceKind }) {
           <span className="sr-only">Note</span>
         </span>
       );
-    case 'book':
+    case 'image':
       return (
-        <span className={`${TILE} bg-violet-500/10 text-violet-500`} title="Book">
-          <BookOpen className="h-7 w-7" aria-hidden="true" />
-          <span className="sr-only">Book</span>
+        <span className={`${TILE} bg-emerald-500/10 text-emerald-600`} title="Image">
+          <PageTop />
+          <span aria-hidden="true" className="font-sans text-[11px] font-extrabold tracking-tight leading-none">
+            JPG
+          </span>
+          <span className="sr-only">Image</span>
+        </span>
+      );
+    case 'youtube':
+      return (
+        <span className={`${TILE} bg-red-500/10 text-red-600`} title="YouTube video">
+          <span className="flex h-7 w-10 items-center justify-center rounded-lg bg-red-600 text-white">
+            <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+          </span>
+          <span className="sr-only">YouTube video</span>
         </span>
       );
     case 'link':
       return (
-        <span className={`${TILE} bg-teal-500/10 text-teal-500`} title="Link">
-          <Link2 className="h-7 w-7" aria-hidden="true" />
-          <span className="sr-only">Link</span>
+        <span className={`${TILE} bg-teal-500/10 text-teal-500`} title="Website">
+          <Globe className="h-7 w-7" aria-hidden="true" />
+          <span className="sr-only">Website</span>
         </span>
       );
     default:

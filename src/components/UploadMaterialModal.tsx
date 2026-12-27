@@ -5,6 +5,7 @@ import type { ResourceCategory, SubjectCode } from '@/lib/scholar-data';
 import { ACCEPTED_FILES, MAX_IMAGES_PER_SET, formatSize, imageSetProblem, isImageFile } from '@/lib/drive-files';
 import type { UploadProgress } from '@/lib/upload-progress';
 import { CameraCapture } from './CameraCapture';
+import { isYouTubeUrl, safeUrl } from '@/lib/links';
 import { useScholar } from './ScholarProvider';
 
 interface UploadMaterialModalProps {
@@ -25,9 +26,11 @@ export function UploadMaterialModal({
   onUploaded,
 }: UploadMaterialModalProps) {
   const reduceMotion = useReducedMotion();
-  const { subjects, uploadResource, showToast } = useScholar();
+  const { subjects, uploadResource, shareLink, showToast } = useScholar();
   const [subject, setSubject] = useState<SubjectCode>(defaultSubject);
-  const [category, setCategory] = useState<ResourceCategory>('notes');
+  const [category, setCategory] = useState<ResourceCategory | 'video' | 'website'>('notes');
+  const [url, setUrl] = useState('');
+  const isLink = category === 'video' || category === 'website';
   const [title, setTitle] = useState('');
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [progress, setProgress] = useState<UploadProgress | null>(null);
@@ -61,19 +64,28 @@ export function UploadMaterialModal({
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
     if (phase !== 'idle') return;
-    if (selectedFiles.length === 0) {
+    if (isLink) {
+      const link = safeUrl(url);
+      if (!link || (category === 'video' && !isYouTubeUrl(link))) {
+        showToast(category === 'video' ? 'Paste a YouTube video link.' : 'Enter a valid web address.');
+        return;
+      }
+    } else if (selectedFiles.length === 0) {
       showToast('Choose a file to upload first.');
       return;
     }
     setPhase('sending');
     setProgress({ filesDone: 0, fileCount: selectedFiles.length, fraction: 0 });
-    const id = await uploadResource({
-      files: selectedFiles,
-      subject,
-      category,
-      title: title.trim(),
-      onProgress: setProgress,
-    });
+    const id =
+      category === 'video' || category === 'website'
+        ? await shareLink({ url, subject, title: title.trim() })
+        : await uploadResource({
+            files: selectedFiles,
+            subject,
+            category,
+            title: title.trim(),
+            onProgress: setProgress,
+          });
     setProgress(null);
     if (!id) {
       setPhase('idle');
@@ -85,6 +97,7 @@ export function UploadMaterialModal({
         setPhase('idle');
         setTitle('');
         setSelectedFiles([]);
+        setUrl('');
         onClose();
         showToast('Material uploaded and shared with everyone!');
         onUploaded?.(subject, id);
@@ -128,7 +141,9 @@ export function UploadMaterialModal({
                   <CloudUpload className="w-7 h-7" aria-hidden="true" />
                 </motion.div>
                 <p className="font-title text-title-md text-light-on-surface">
-                  {percent >= 100
+                  {isLink
+                    ? 'Sharing link…'
+                    : percent >= 100
                     ? 'Finishing up…'
                     : progress && progress.fileCount > 1
                       ? `Uploading ${Math.min(progress.filesDone + 1, progress.fileCount)} of ${progress.fileCount} to Drive…`
@@ -213,12 +228,14 @@ export function UploadMaterialModal({
             </span>
             <select
               value={category}
-              onChange={(e) => setCategory(e.target.value as ResourceCategory)}
+              onChange={(e) => setCategory(e.target.value as typeof category)}
               className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface focus:border-light-secondary focus:outline-none"
             >
               <option value="notes">Class Notes (Community)</option>
               <option value="slides">Lecture Slides (PDF)</option>
               <option value="books">Reference Book (PDF)</option>
+              <option value="video">YouTube video</option>
+              <option value="website">Website link</option>
               {includeMisc && (
                 <option value="misc">Miscellaneous</option>
               )}
@@ -238,6 +255,25 @@ export function UploadMaterialModal({
             />
           </label>
 
+          {isLink ? (
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-md text-light-on-surface">
+                {category === 'video' ? 'YouTube link' : 'Website address'}
+              </span>
+              <input
+                type="text"
+                inputMode="url"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder={category === 'video' ? 'https://youtu.be/…' : 'https://…'}
+                className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-secondary focus:outline-none"
+              />
+              <span className="font-body text-body-sm text-light-on-surface-variant">
+                Visible to all classmates.
+              </span>
+            </label>
+          ) : (
+            <>
           <label className="border border-dashed border-light-outline rounded p-6 text-center bg-light-surface-container-low hover:bg-pale-sky/40 transition-colors cursor-pointer flex flex-col items-center gap-1.5">
             <CloudUpload
               className="w-7 h-7 text-light-secondary"
@@ -305,6 +341,8 @@ export function UploadMaterialModal({
                 </li>
               ))}
             </ul>
+          )}
+            </>
           )}
         </div>
 

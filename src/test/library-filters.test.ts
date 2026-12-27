@@ -65,11 +65,12 @@ describe('library filters', () => {
 
 describe('card logo and upload date', () => {
   it('picks the logo from the shelf first, then the file', () => {
-    expect(resourceKind(note({ id: 'a', category: 'books', fileName: 'text.pdf' }))).toBe('book');
+    expect(resourceKind(note({ id: 'a', category: 'books', fileName: 'text.pdf' }))).toBe('pdf');
     expect(resourceKind(note({ id: 'b', category: 'slides', fileName: 'week1.pdf' }))).toBe('slides');
     expect(resourceKind(note({ id: 'c', fileName: 'deck.pptx' }))).toBe('slides');
     expect(resourceKind(note({ id: 'd', fileName: 'lecture.pdf' }))).toBe('pdf');
-    expect(resourceKind(note({ id: 'e', fileName: 'Screenshot.png' }))).toBe('note');
+    expect(resourceKind(note({ id: 'e', fileName: 'Screenshot.png' }))).toBe('image');
+    expect(resourceKind(note({ id: 'y', category: 'misc', externalUrl: 'https://youtu.be/abc' }))).toBe('youtube');
     expect(resourceKind(note({ id: 'f', category: 'misc', externalUrl: 'https://visualgo.net' }))).toBe('link');
     expect(resourceKind(note({ id: 'g', category: 'misc', fileName: 'data.bin' }))).toBe('file');
   });

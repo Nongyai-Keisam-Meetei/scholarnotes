@@ -1,0 +1,187 @@
+diff --git a/src/components/ImagePreview.tsx b/src/components/ImagePreview.tsx
+index 775790d..df61f6a 100644
+--- a/src/components/ImagePreview.tsx
++++ b/src/components/ImagePreview.tsx
+@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
+ import { ImageOff } from 'lucide-react';
+ import { fetchSharedFileBlob, imagesOf } from '@/lib/drive-client';
+ import { isImageFile, mimeFor } from '@/lib/drive-files';
++import { hasSavedImage, loadImage } from '@/lib/image-cache';
+ import type { ResourceItem, SharedImage } from '@/lib/scholar-data';
+ 
+ // Images already fetched, newest last, so going back to a card is instant.
+@@ -51,12 +52,14 @@ export function ImagePreview({ item, onOpen }: ImagePreviewProps) {
+     setSrc(null);
+     setStatus('loading');
+     const controller = new AbortController();
+-    // Wait a moment so clicking quickly through the cards doesn't download every image.
+-    const timer = setTimeout(() => {
+-      fetchSharedFileBlob(
+-        { driveFileId: fileId, fileName },
+-        mimeFor(fileName) ?? 'image/png',
+-        controller.signal
++    let timer: ReturnType<typeof setTimeout> | undefined;
++    const load = () =>
++      loadImage(fileId, mimeFor(fileName) ?? 'image/png', () =>
++        fetchSharedFileBlob(
++          { driveFileId: fileId, fileName },
++          mimeFor(fileName) ?? 'image/png',
++          controller.signal
++        )
+       )
+         .then((blob) => {
+           if (controller.signal.aborted) return;
+@@ -70,7 +73,12 @@ export function ImagePreview({ item, onOpen }: ImagePreviewProps) {
+           console.error(error);
+           setStatus('error');
+         });
+-    }, 250);
++    // Saved images show at once. Otherwise wait a moment, so clicking quickly through the
++    // cards doesn't download every image.
++    void hasSavedImage(fileId).then((saved) => {
++      if (controller.signal.aborted) return;
++      timer = setTimeout(load, saved ? 0 : 250);
++    });
+     return () => {
+       clearTimeout(timer);
+       controller.abort();
+diff --git a/src/components/ImageViewerModal.tsx b/src/components/ImageViewerModal.tsx
+index e7dd36a..6b15e7c 100644
+--- a/src/components/ImageViewerModal.tsx
++++ b/src/components/ImageViewerModal.tsx
+@@ -17,6 +17,7 @@ import {
+ } from '@/components/ui/dialog';
+ import { downloadSharedZip, fetchSharedFileBlob, imagesOf } from '@/lib/drive-client';
+ import { mimeFor } from '@/lib/drive-files';
++import { loadImage } from '@/lib/image-cache';
+ import type { ResourceItem } from '@/lib/scholar-data';
+ import { useScholar } from './ScholarProvider';
+ 
+@@ -67,9 +68,9 @@ export function ImageViewerModal({ item, onClose }: ImageViewerModalProps) {
+     const load = async (position: number, fileId: string, fileName: string) => {
+       const cached = cache.get(position);
+       if (cached) return cached;
+-      const blob = await fetchSharedFileBlob(
+-        { driveFileId: fileId, fileName },
+-        mimeFor(fileName) ?? 'image/png'
++      const type = mimeFor(fileName) ?? 'image/png';
++      const blob = await loadImage(fileId, type, () =>
++        fetchSharedFileBlob({ driveFileId: fileId, fileName }, type)
+       );
+       const url = URL.createObjectURL(blob);
+       // The viewer may have moved on to another note while this was downloading.
+diff --git a/src/components/ScholarProvider.tsx b/src/components/ScholarProvider.tsx
+index 78ab3c1..fd885ba 100644
+--- a/src/components/ScholarProvider.tsx
++++ b/src/components/ScholarProvider.tsx
+@@ -1,4 +1,5 @@
+ import { INSTITUTE_EVENTS } from '@/lib/academic-calendar';
++import { clearSavedImages } from '@/lib/image-cache';
+ import { parseSemester } from '@/lib/semester';
+ import { applyTheme, parseTheme } from '@/lib/theme';
+ import React, {
+@@ -725,6 +726,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
+       new Promise((resolve) => setTimeout(resolve, 3000)),
+     ]);
+     await supabase.auth.signOut();
++    // The next person on this device shouldn't inherit this student's saved images.
++    await clearSavedImages();
+   }, [queryClient]);
+ 
+   // Today's classes come from the weekly timetable once the student has added one.
+diff --git a/src/lib/image-cache.ts b/src/lib/image-cache.ts
+new file mode 100644
+index 0000000..291bea9
+--- /dev/null
++++ b/src/lib/image-cache.ts
+@@ -0,0 +1,54 @@
++// Keeps the last images a student opened on their device, so they show without downloading again.
++// The browser's Cache API lists entries oldest first, and storing one again moves it to the end.
++
++const CACHE_NAME = 'scholar-images';
++export const MAX_SAVED_IMAGES = 100;
++
++const keyFor = (fileId: string) => `/__saved-images/${encodeURIComponent(fileId)}`;
++
++// Saving is a bonus: if storage is blocked or full, images still download as usual.
++async function openCache(): Promise<Cache | null> {
++  try {
++    return await caches.open(CACHE_NAME);
++  } catch {
++    return null;
++  }
++}
++
++async function store(cache: Cache, fileId: string, blob: Blob) {
++  try {
++    await cache.put(keyFor(fileId), new Response(blob));
++    const keys = await cache.keys();
++    const extra = keys.slice(0, Math.max(0, keys.length - MAX_SAVED_IMAGES));
++    await Promise.all(extra.map((key) => cache.delete(key)));
++  } catch {
++    // Nothing to do: the image is already on screen.
++  }
++}
++
++export async function hasSavedImage(fileId: string): Promise<boolean> {
++  const cache = await openCache();
++  return Boolean(await cache?.match(keyFor(fileId)).catch(() => undefined));
++}
++
++/** The image from the device if it was saved, otherwise downloaded and then saved. */
++export async function loadImage(
++  fileId: string,
++  type: string,
++  download: () => Promise<Blob>
++): Promise<Blob> {
++  const cache = await openCache();
++  const hit = await cache?.match(keyFor(fileId)).catch(() => undefined);
++  const blob = hit ? new Blob([await hit.arrayBuffer()], { type }) : await download();
++  // Not awaited, so saving never delays the picture. A hit is stored again to mark it as recent.
++  if (cache) void store(cache, fileId, blob);
++  return blob;
++}
++
++export async function clearSavedImages(): Promise<void> {
++  try {
++    await caches.delete(CACHE_NAME);
++  } catch {
++    // No Cache API, so nothing was saved.
++  }
++}
+diff --git a/src/test/image-cache.test.ts b/src/test/image-cache.test.ts
+new file mode 100644
+index 0000000..3b5f240
+--- /dev/null
++++ b/src/test/image-cache.test.ts
+@@ -0,0 +1,30 @@
++import { afterEach, describe, expect, it, vi } from 'vitest';
++
++import { MAX_SAVED_IMAGES, hasSavedImage, loadImage } from '@/lib/image-cache';
++
++const entries = new Map<string, Response>();
++const fake = {
++  match: async (key: string) => entries.get(key)?.clone(),
++  put: async (key: string, value: Response) => {
++    entries.delete(key);
++    entries.set(key, value);
++  },
++  keys: async () => [...entries.keys()],
++  delete: async (key: string) => entries.delete(key),
++};
++
++afterEach(() => vi.unstubAllGlobals());
++
++describe('saved images', () => {
++  it('keeps only the most recently opened ones', async () => {
++    vi.stubGlobal('caches', { open: async () => fake });
++    const download = async () => new Blob(['x']);
++    for (let i = 0; i <= MAX_SAVED_IMAGES; i++) {
++      await loadImage(`id${i}`, 'image/png', download);
++      await new Promise((resolve) => setTimeout(resolve, 0));
++    }
++    expect(entries.size).toBe(MAX_SAVED_IMAGES);
++    expect(await hasSavedImage('id0')).toBe(false);
++    expect(await hasSavedImage(`id${MAX_SAVED_IMAGES}`)).toBe(true);
++  });
++});

@@ -191,7 +191,9 @@ export function SubjectNotesView() {
   // Images open in the in-app viewer and PDFs in Google Drive's viewer. Anything else just shows in the preview pane.
   const handleView = (item: ResourceItem) => {
     recordRecentFile(item);
-    if (item.driveFileId && isImageFile(item.fileName)) {
+    if (item.externalUrl) {
+      window.open(item.externalUrl, '_blank', 'noopener,noreferrer');
+    } else if (item.driveFileId && isImageFile(item.fileName)) {
       setViewingImage(item);
     } else if (item.driveFileId && isPdfFile(item.fileName)) {
       showToast(`Opening ${item.fileName}...`);
@@ -536,6 +538,17 @@ export function SubjectNotesView() {
                           data-card-action
                           className="flex flex-1 min-w-0 flex-wrap items-center justify-end gap-2 sm:flex-none sm:shrink-0"
                         >
+                          {item.externalUrl ? (
+                            <button
+                              type="button"
+                              onClick={() => handleView(item)}
+                              className={`${actionText} ${actionPrimary}`}
+                            >
+                              <ExternalLink className={iconNudge} aria-hidden="true" />
+                              {resourceKind(item) === 'youtube' ? 'Watch video' : 'Learn'}
+                            </button>
+                          ) : (
+                            <>
                           <button
                             type="button"
                             onClick={() => handleView(item)}
@@ -582,6 +595,8 @@ export function SubjectNotesView() {
                               Download
                             </button>
                           )}
+                            </>
+                          )}
                           {canDelete(item) && (
                             <button
                               type="button"
@@ -625,7 +640,7 @@ export function SubjectNotesView() {
               </p>
               <p className="font-body text-body-sm text-light-on-surface-variant">
                 Try changing the filters or upload a new document to share with your
-                cohort.
+                class.
               </p>
               <button
                 type="button"
@@ -678,7 +693,7 @@ export function SubjectNotesView() {
                     onOpen={() => handleView(previewItem)}
                   />
                 )}
-                <p className="font-body text-body-md text-light-on-surface leading-relaxed">
+                <p className="break-words font-body text-body-md text-light-on-surface leading-relaxed">
                   {previewItem.previewBody}
                 </p>
                 {previewItem.formula && (
@@ -694,6 +709,18 @@ export function SubjectNotesView() {
               </div>
 
               <div className="flex flex-col gap-2 pt-2 shrink-0">
+                {previewItem.externalUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => handleView(previewItem)}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-secondary text-light-on-secondary hover:opacity-90 whitespace-nowrap"
+                  >
+                    <ExternalLink className="w-[18px] h-[18px]" aria-hidden="true" />
+                    <span className="font-label text-label-lg">
+                      {resourceKind(previewItem) === 'youtube' ? 'Watch video' : 'Learn'}
+                    </span>
+                  </button>
+                ) : (
                 <button
                   type="button"
                   onClick={() => handleDownload(previewItem)}
@@ -704,6 +731,7 @@ export function SubjectNotesView() {
                     {isImageSet(previewItem) ? 'Download all (.zip)' : 'Download PDF'}
                   </span>
                 </button>
+                )}
               </div>
             </>
           ) : (

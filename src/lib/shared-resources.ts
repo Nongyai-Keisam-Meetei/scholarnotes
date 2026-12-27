@@ -1,4 +1,5 @@
 import { isImageFile, MAX_IMAGES_PER_SET } from './drive-files';
+import { safeUrl } from './links';
 import type { ResourceItem, SharedImage } from './scholar-data';
 
 /** A row of the shared library as stored online. */
@@ -51,13 +52,17 @@ export function toResourceItem(
   const item = raw as ResourceItem;
   if (typeof item.title !== 'string' || typeof item.subject !== 'string')
     return null;
-  const { images: _rawImages, ...rest } = item;
-  const images = cleanImages(_rawImages);
+  const { images: _rawImages, externalUrl: rawUrl, ...rest } = item;
+  // Any student can write this JSON, so a link is only kept if it is a real web address.
+  const externalUrl = safeUrl(rawUrl);
+  const images = externalUrl ? undefined : cleanImages(_rawImages);
+  if (externalUrl) delete rest.driveFileId;
   return {
     ...rest,
     // Older notes were saved as "Uploaded by name"; show them as "by name" too.
     ...(typeof rest.meta === 'string' ? { meta: rest.meta.replace('· Uploaded by ', '· by ') } : {}),
     ...(images ? { images } : {}),
+    ...(externalUrl ? { externalUrl } : {}),
     id: row.id,
     ownerId: row.uploader_id,
     updatedLabel: formatUpdatedLabel(row.created_at, now),

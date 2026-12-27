@@ -1,0 +1,948 @@
+diff --git a/src/components/AppShell.tsx b/src/components/AppShell.tsx
+index 30e2101..b3cce7c 100644
+--- a/src/components/AppShell.tsx
++++ b/src/components/AppShell.tsx
+@@ -51,6 +51,7 @@ export function AppShell({
+     initials,
+     userEmail,
+     openSearch,
++    semester,
+   } = useScholar();
+ 
+   const pinnedSubjects = subjects.filter((s) => s.pinned);
+@@ -162,7 +163,7 @@ export function AppShell({
+                 Scholar Notes
+               </div>
+               <div className="font-mono text-label-sm text-light-on-surface-variant">
+-                Fall &apos;26 · Term 3
++                {semester ? `Semester ${semester}` : 'Study workspace'}
+               </div>
+             </div>
+           </Link>
+diff --git a/src/components/AuthView.tsx b/src/components/AuthView.tsx
+index 38b70e9..c4f51dc 100644
+--- a/src/components/AuthView.tsx
++++ b/src/components/AuthView.tsx
+@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
+ import { motion } from 'motion/react';
+ import { Eye, EyeOff, LogIn, MailCheck, UserPlus } from 'lucide-react';
+ import { supabase } from '@/integrations/supabase/client';
++import { SEMESTERS } from '@/lib/semester';
+ import { useScholar } from './ScholarProvider';
+ 
+ type Mode = 'sign-in' | 'sign-up' | 'forgot';
+@@ -19,6 +20,7 @@ export function AuthView() {
+ 
+   const [mode, setMode] = useState<Mode>('sign-in');
+   const [name, setName] = useState('');
++  const [semester, setSemester] = useState('');
+   const [email, setEmail] = useState('');
+   const [password, setPassword] = useState('');
+   const [showPassword, setShowPassword] = useState(false);
+@@ -55,7 +57,7 @@ export function AuthView() {
+           password,
+           options: {
+             emailRedirectTo: `${window.location.origin}/auth`,
+-            data: { display_name: name.trim() },
++            data: { display_name: name.trim(), semester: Number(semester) },
+           },
+         });
+         if (err) setError(err.message);
+@@ -144,6 +146,29 @@ export function AuthView() {
+               </label>
+             )}
+ 
++            {mode === 'sign-up' && (
++              <label className="flex flex-col gap-1.5">
++                <span className="font-label text-label-md text-light-on-surface">
++                  Semester
++                </span>
++                <select
++                  value={semester}
++                  onChange={(e) => setSemester(e.target.value)}
++                  required
++                  className={inputClass}
++                >
++                  <option value="" disabled>
++                    Choose your semester
++                  </option>
++                  {SEMESTERS.map((n) => (
++                    <option key={n} value={n}>
++                      Semester {n}
++                    </option>
++                  ))}
++                </select>
++              </label>
++            )}
++
+             <label className="flex flex-col gap-1.5">
+               <span className="font-label text-label-md text-light-on-surface">
+                 Email
+diff --git a/src/components/NoticeBoardView.tsx b/src/components/NoticeBoardView.tsx
+index 4f8c45e..e6c95a4 100644
+--- a/src/components/NoticeBoardView.tsx
++++ b/src/components/NoticeBoardView.tsx
+@@ -25,6 +25,7 @@ export function NoticeBoardView() {
+     pinNoticeToCalendar,
+     toggleNoticeRsvp,
+     openSearch,
++    semester,
+   } = useScholar();
+ 
+   const [filter, setFilter] = useState<NoticeFilter>('all');
+@@ -111,7 +112,7 @@ export function NoticeBoardView() {
+       <header className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-light-outline-variant pb-6">
+         <div className="flex flex-col gap-1 shrink-0">
+           <p className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
+-            Academic Bulletins · Fall &apos;26
++            Academic Bulletins{semester ? ` · Semester ${semester}` : ''}
+           </p>
+           <h1 className="font-headline text-headline-lg text-light-on-surface">
+             Notice Board
+diff --git a/src/components/PdfViewerView.tsx b/src/components/PdfViewerView.tsx
+index 01fe8fe..c91ed51 100644
+--- a/src/components/PdfViewerView.tsx
++++ b/src/components/PdfViewerView.tsx
+@@ -540,7 +540,7 @@ I(s) = (1 / s) / (R + sL + 1/(sC)) = 1 / (L s^2 + R s + 1/C)
+             {/* Running Footer */}
+             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-light-outline-variant pt-3 mt-2">
+               <span className="font-mono text-label-sm text-light-on-surface-variant">
+-                by Priya N. · Fall &apos;26
++                by Priya N.
+               </span>
+               <span className="font-mono text-label-sm text-light-on-surface-variant">
+                 Scholar Notes Demo PDF
+diff --git a/src/components/ProfileView.tsx b/src/components/ProfileView.tsx
+index 99b9c9d..7fad1a8 100644
+--- a/src/components/ProfileView.tsx
++++ b/src/components/ProfileView.tsx
+@@ -7,13 +7,8 @@ import { AppShell } from './AppShell';
+ import { PushSetting } from './PushSetting';
+ import { useScholar } from './ScholarProvider';
+ import { WeeklyScheduleEditor } from './WeeklyScheduleEditor';
+-import type { ThemeName } from '@/lib/theme';
++import { SEMESTERS } from '@/lib/semester';
+ 
+-const THEME_OPTIONS: { value: ThemeName; label: string }[] = [
+-  { value: 'standard', label: 'Standard' },
+-  { value: 'clay', label: 'Clay' },
+-  { value: 'glass', label: 'Glass' },
+-];
+ 
+ export function ProfileView() {
+   const navigate = useNavigate();
+@@ -25,6 +20,8 @@ export function ProfileView() {
+     preferences,
+     updatePreferences,
+     signOut,
++    semester,
++    updateSemester,
+   } = useScholar();
+ 
+   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+@@ -40,7 +37,7 @@ export function ProfileView() {
+       {/* Page Header */}
+       <header className="flex flex-col gap-1 border-b border-light-outline-variant pb-6">
+         <p className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
+-          Student Account · 1st Year
++          Student Account{semester ? ` · Year ${Math.ceil(semester / 2)}` : ''}
+         </p>
+         <div className="flex items-center justify-between gap-3">
+           <h1 className="font-headline text-headline-lg text-light-on-surface min-w-0">
+@@ -98,11 +95,29 @@ export function ProfileView() {
+             </div>
+           </div>
+ 
++          <label className="flex items-center justify-between gap-3">
++            <span className="font-headline text-title-md text-light-on-surface">Semester</span>
++            <select
++              value={semester ?? ''}
++              onChange={(e) => void updateSemester(Number(e.target.value))}
++              className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface"
++            >
++              <option value="" disabled>
++                Not set
++              </option>
++              {SEMESTERS.map((n) => (
++                <option key={n} value={n}>
++                  Semester {n}
++                </option>
++              ))}
++            </select>
++          </label>
++
+           {/* Enrolled Subjects */}
+           <details className="group">
+             <summary className="flex items-center justify-between gap-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+               <h3 className="font-headline text-title-md text-light-on-surface">
+-                Enrolled subjects · Fall &apos;26
++                Enrolled subjects{semester ? ` · Semester ${semester}` : ''}
+               </h3>
+               <span className="flex items-center gap-2 font-mono text-label-sm text-light-on-surface-variant">
+                 {subjects.length}
+@@ -146,48 +161,15 @@ export function ProfileView() {
+           <WeeklyScheduleEditor />
+ 
+           {/* Theme */}
+-          <div className="flex flex-col gap-3 pt-4 border-t border-light-outline-variant">
+-            <h3
+-              id="theme-heading"
+-              className="font-headline text-title-md text-light-on-surface"
+-            >
+-              Theme
+-            </h3>
+-            <div
+-              role="radiogroup"
+-              aria-labelledby="theme-heading"
+-              className="flex gap-3"
+-            >
+-              {THEME_OPTIONS.map((option) => {
+-                const selected = preferences.theme === option.value;
+-                return (
+-                  <label
+-                    key={option.value}
+-                    title={option.label}
+-                    className={`w-14 p-1 rounded-lg border cursor-pointer transition-colors duration-100 has-focus-visible:outline-2 has-focus-visible:outline-light-secondary ${
+-                      selected
+-                        ? 'border-light-secondary ring-2 ring-light-secondary'
+-                        : 'border-light-outline-variant hover:border-light-outline'
+-                    }`}
+-                  >
+-                    <input
+-                      type="radio"
+-                      name="theme"
+-                      value={option.value}
+-                      aria-label={option.label}
+-                      checked={selected}
+-                      onChange={() => updatePreferences({ theme: option.value })}
+-                      className="sr-only"
+-                    />
+-                    <span
+-                      aria-hidden="true"
+-                      className={`block theme-swatch theme-swatch-small theme-swatch-${option.value}`}
+-                    />
+-                  </label>
+-                );
+-              })}
+-            </div>
+-          </div>
++          <label className="flex items-center justify-between gap-3 cursor-pointer">
++            <span className="font-headline text-title-md text-light-on-surface">Dark mode</span>
++            <input
++              type="checkbox"
++              checked={preferences.theme === 'dark'}
++              onChange={(e) => updatePreferences({ theme: e.target.checked ? 'dark' : 'light' })}
++              className="w-5 h-5"
++            />
++          </label>
+ 
+           {/* Study & Notification Preferences */}
+           <div className="flex flex-col gap-3 pt-4 border-t border-light-outline-variant">
+diff --git a/src/components/ScholarProvider.tsx b/src/components/ScholarProvider.tsx
+index f798685..78ab3c1 100644
+--- a/src/components/ScholarProvider.tsx
++++ b/src/components/ScholarProvider.tsx
+@@ -1,4 +1,5 @@
+ import { INSTITUTE_EVENTS } from '@/lib/academic-calendar';
++import { parseSemester } from '@/lib/semester';
+ import { applyTheme, parseTheme } from '@/lib/theme';
+ import React, {
+   createContext,
+@@ -74,6 +75,8 @@ interface ScholarContextValue {
+   signOut: () => Promise<void>;
+   /** Whether the signed-in student's saved workspace has been loaded. */
+   workspaceStatus: 'loading' | 'ready' | 'error';
++  semester: number | null;
++  updateSemester: (semester: number) => Promise<void>;
+ 
+   // Data
+   subjects: Subject[];
+@@ -181,7 +184,7 @@ const ScholarContext = createContext<ScholarContextValue | null>(null);
+ const DEFAULT_PREFERENCES: UserPreferences = {
+   attendanceAlerts: true,
+   uploadNotifications: true,
+-  theme: 'standard',
++  theme: 'light',
+ };
+ 
+ function isRecord(value: unknown): value is Record<string, unknown> {
+@@ -199,6 +202,12 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
+   >('loading');
+   const loadedForRef = useRef<string | null>(null);
+   const skipSaveRef = useRef(false);
++  // The stored row's updated_at that our state is based on.
++  const versionRef = useRef('');
++  // Bumped on every load, so saves queued from older state are dropped.
++  const generationRef = useRef(0);
++  const [reloadCount, setReloadCount] = useState(0);
++  const [semester, setSemester] = useState<number | null>(null);
+   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
+   // Counts starts and ends of shared-library writes, so a load that overlaps one is retried.
+   const sharedEditsRef = useRef(0);
+@@ -308,6 +317,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
+     let active = true;
+     const apply = (next: User | null) => {
+       setUser((prev) => (prev?.id === next?.id ? prev : next));
++      setSemester(parseSemester(next?.user_metadata?.['semester']));
+       setAuthReady(true);
+     };
+     supabase.auth.getSession().then(({ data }) => {
+@@ -334,8 +344,12 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
+ 
+   // Load the signed-in student's saved workspace; reset to the starter data otherwise.
+   useEffect(() => {
+-    loadedForRef.current = null;
+-    setWorkspaceStatus('loading');
++    // Refreshing the same student keeps the app on screen.
++    const refreshing = userId !== null && loadedForRef.current === userId;
++    if (!refreshing) {
++      loadedForRef.current = null;
++      setWorkspaceStatus('loading');
++    }
+     const reset = () => {
+       setProfileName('');
+       setSubjects(INITIAL_SUBJECTS);
+@@ -345,9 +359,9 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
+       setAttendanceLog({});
+       setNotHeldLog({});
+       setAttendanceStartState(dateKey(new Date()));
+-      setSharedResources([]);
++      if (!refreshing) setSharedResources([]);
+       setRecentFiles(INITIAL_RECENT_FILES);
+-      setSharedNotices([]);
++      if (!refreshing) setSharedNotices([]);
+       setNoticeFlags({});
+       setCalendarEvents(INITIAL_CALENDAR_EVENTS);
+       setChecklist(INITIAL_CHECKLIST);
+@@ -361,15 +375,17 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
+     void (async () => {
+       const { data, error } = await supabase
+         .from('profiles')
+-        .select('display_name, preferences, workspace')
++        .select('display_name, preferences, workspace, updated_at')
+         .eq('id', userId)
+         .maybeSingle();
+       if (cancelled) return;
+       if (error || !data) {
+         // Never mark as loaded here: saving now would overwrite the stored workspace.
+-        setWorkspaceStatus('error');
++        if (!refreshing) setWorkspaceStatus('error');
+         return;
+       }
++      generationRef.current += 1;
++      versionRef.current = data.updated_at;
+       reset();
+       setProfileName(data.display_name);
+       const prefs = data.preferences;
+@@ -437,6 +453,29 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
+     return () => {
+       cancelled = true;
+     };
++  }, [userId, reloadCount]);
++
++  // Coming back to the tab: pick up changes made on another device.
++  useEffect(() => {
++    if (!userId) return;
++    const onVisible = async () => {
++      if (document.visibilityState !== 'visible') return;
++      // getUser asks the server, so a semester changed elsewhere shows up too.
++      void supabase.auth.getUser().then(({ data }) => {
++        if (data.user) setSemester(parseSemester(data.user.user_metadata['semester']));
++      });
++      await saveQueueRef.current;
++      const { data } = await supabase
++        .from('profiles')
++        .select('updated_at')
++        .eq('id', userId)
++        .maybeSingle();
++      if (data && loadedForRef.current === userId && data.updated_at !== versionRef.current) {
++        setReloadCount((n) => n + 1);
++      }
++    };
++    document.addEventListener('visibilitychange', onVisible);
++    return () => document.removeEventListener('visibilitychange', onVisible);
+   }, [userId]);
+ 
+   useEffect(() => {
+@@ -470,12 +509,24 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
+       checklist,
+     } as unknown as Json;
+     const prefs = preferences as unknown as NonNullable<Json>;
++    const generation = generationRef.current;
+     saveQueueRef.current = saveQueueRef.current.then(async () => {
+-      const { error } = await supabase
++      if (generation !== generationRef.current) return;
++      // Only writes if nobody else has saved since we loaded.
++      const { data, error } = await supabase
+         .from('profiles')
+         .update({ workspace, preferences: prefs })
+-        .eq('id', userId);
++        .eq('id', userId)
++        .eq('updated_at', versionRef.current)
++        .select('updated_at')
++        .maybeSingle();
+       if (error) showToast('Could not save your changes. Check your connection.');
++      else if (data) versionRef.current = data.updated_at;
++      else {
++        generationRef.current += 1;
++        setReloadCount((n) => n + 1);
++        showToast('Updated from another device. Please redo your last change.');
++      }
+     });
+   }, [
+     workspaceStatus,
+@@ -656,6 +707,15 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
+     return () => window.removeEventListener('keydown', handleKeyDown);
+   }, []);
+ 
++  const updateSemester = useCallback(
++    async (next: number) => {
++      const { error } = await supabase.auth.updateUser({ data: { semester: next } });
++      if (error) showToast('Could not save your semester. Check your connection.');
++      else setSemester(next);
++    },
++    [showToast]
++  );
++
+   const signOut = useCallback(async () => {
+     await queryClient.cancelQueries();
+     queryClient.clear();
+@@ -1265,7 +1325,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
+   // The chosen look applies once we know whose it is; signed out is always standard.
+   useEffect(() => {
+     if (workspaceStatus === 'ready') applyTheme(preferences.theme);
+-    else if (authReady && !signedIn) applyTheme('standard');
++    else if (authReady && !signedIn) applyTheme('light');
+   }, [workspaceStatus, authReady, signedIn, preferences.theme]);
+ 
+   const updatePreferences = useCallback(
+@@ -1301,6 +1361,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
+       firstName,
+       initials,
+       signOut,
++      semester,
++      updateSemester,
+       workspaceStatus,
+       subjects,
+       schedule: todaySchedule,
+@@ -1349,6 +1411,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
+       firstName,
+       initials,
+       signOut,
++      semester,
++      updateSemester,
+       workspaceStatus,
+       subjects,
+       todaySchedule,
+diff --git a/src/components/SubjectNotesView.tsx b/src/components/SubjectNotesView.tsx
+index da098eb..0e2fa4c 100644
+--- a/src/components/SubjectNotesView.tsx
++++ b/src/components/SubjectNotesView.tsx
+@@ -1,5 +1,5 @@
+ import { useEffect, useMemo, useRef, useState } from 'react';
+-import { motion } from 'motion/react';
++import { motion, useReducedMotion } from 'motion/react';
+ import { Link } from '@tanstack/react-router';
+ import { useSearch } from '@tanstack/react-router';
+ import {
+@@ -56,6 +56,7 @@ const iconNudge =
+   'w-3.5 h-3.5 transition-transform duration-150 group-hover/action:scale-110 motion-reduce:transform-none';
+ 
+ export function SubjectNotesView() {
++  const reduceMotion = useReducedMotion();
+   const search = useSearch({ from: '/_authenticated/subject-notes' });
+   const {
+     subjects,
+@@ -730,15 +731,19 @@ export function SubjectNotesView() {
+       </div>
+ 
+       {/* Phones and tablets: upload floats above the Profile tab */}
+-      <button
++      <motion.button
++        initial={reduceMotion ? false : { opacity: 0, scale: 0, y: 24 }}
++        animate={{ opacity: 1, scale: 1, y: 0 }}
++        whileTap={{ scale: 0.9 }}
++        transition={{ type: 'spring', stiffness: 420, damping: 22, delay: 0.2 }}
+         type="button"
+         onClick={() => setUploadOpen(true)}
+         aria-label="Upload material"
+         title="Upload material"
+-        className="lg:hidden fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 inline-flex items-center justify-center w-14 h-14 rounded-full bg-light-secondary text-light-on-secondary shadow-lg transition-transform duration-150 active:scale-90 motion-reduce:transform-none"
++        className="lg:hidden fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 inline-flex items-center justify-center w-14 h-14 rounded-full bg-light-secondary text-light-on-secondary shadow-lg"
+       >
+         <FileUp className="w-6 h-6" aria-hidden="true" />
+-      </button>
++      </motion.button>
+ 
+       <RenameNoteModal
+         item={renaming}
+diff --git a/src/components/UploadMaterialModal.tsx b/src/components/UploadMaterialModal.tsx
+index 8193577..8c84b36 100644
+--- a/src/components/UploadMaterialModal.tsx
++++ b/src/components/UploadMaterialModal.tsx
+@@ -1,5 +1,5 @@
+ import { useEffect, useRef, useState } from 'react';
+-import { motion } from 'motion/react';
++import { motion, useReducedMotion } from 'motion/react';
+ import { Check, CloudUpload, X } from 'lucide-react';
+ import type { ResourceCategory, SubjectCode } from '@/lib/scholar-data';
+ import { ACCEPTED_FILES, MAX_IMAGES_PER_SET, formatSize, imageSetProblem } from '@/lib/drive-files';
+@@ -23,6 +23,7 @@ export function UploadMaterialModal({
+   includeMisc = true,
+   onUploaded,
+ }: UploadMaterialModalProps) {
++  const reduceMotion = useReducedMotion();
+   const { subjects, uploadResource, showToast } = useScholar();
+   const [subject, setSubject] = useState<SubjectCode>(defaultSubject);
+   const [category, setCategory] = useState<ResourceCategory>('notes');
+@@ -88,7 +89,10 @@ export function UploadMaterialModal({
+         if (e.target === e.currentTarget && phase === 'idle') onClose();
+       }}
+     >
+-      <form
++      <motion.form
++        initial={reduceMotion ? false : { opacity: 0, scale: 0.9, y: 32 }}
++        animate={{ opacity: 1, scale: 1, y: 0 }}
++        transition={{ type: 'spring', stiffness: 380, damping: 26 }}
+         onSubmit={handlePublish}
+         className="relative overflow-hidden bg-light-surface-container-lowest border border-light-outline-variant rounded w-full max-w-md p-6 flex flex-col gap-5 shadow-lg"
+       >
+@@ -297,7 +301,7 @@ export function UploadMaterialModal({
+             Publish to subject
+           </button>
+         </div>
+-      </form>
++      </motion.form>
+     </div>
+   );
+ }
+diff --git a/src/lib/semester.ts b/src/lib/semester.ts
+new file mode 100644
+index 0000000..3540565
+--- /dev/null
++++ b/src/lib/semester.ts
+@@ -0,0 +1,7 @@
++export const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8];
++
++/** The semester stored on the account, or null if it was never set. */
++export function parseSemester(value: unknown): number | null {
++  const n = Number(value);
++  return SEMESTERS.includes(n) ? n : null;
++}
+diff --git a/src/lib/theme.ts b/src/lib/theme.ts
+index 40054ad..35a6ede 100644
+--- a/src/lib/theme.ts
++++ b/src/lib/theme.ts
+@@ -1,26 +1,23 @@
+-// Looks a student can pick on the Profile screen. Each one is a set of token
+-// overrides under html[data-theme="…"] in src/styles.css; "standard" sets none.
+-export const THEME_NAMES = ['standard', 'clay', 'glass'] as const;
+-export type ThemeName = (typeof THEME_NAMES)[number];
++// Light or dark, chosen on the Profile screen. Dark sets the "dark" class on <html>;
++// its colours are the html.dark tokens in src/styles.css.
++export type ThemeName = 'light' | 'dark';
+ 
+ export const THEME_STORAGE_KEY = 'scholar-theme';
+ 
++/** "glass" was the old dark theme, so anyone who had it stays dark. */
+ export function parseTheme(value: unknown): ThemeName {
+-  return THEME_NAMES.find((name) => name === value) ?? 'standard';
++  return value === 'dark' || value === 'glass' ? 'dark' : 'light';
+ }
+ 
+ /** Puts the theme on <html> and remembers it so the next visit starts in it. */
+ export function applyTheme(theme: ThemeName) {
+-  const root = document.documentElement;
+-  if (theme === 'standard') delete root.dataset['theme'];
+-  else root.dataset['theme'] = theme;
++  document.documentElement.classList.toggle('dark', theme === 'dark');
+   try {
+-    if (theme === 'standard') window.localStorage.removeItem(THEME_STORAGE_KEY);
+-    else window.localStorage.setItem(THEME_STORAGE_KEY, theme);
++    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+   } catch {
+     // Storage can be blocked; the theme still applies for this visit.
+   }
+ }
+ 
+-// Runs in <head> before the first paint so a saved theme does not flash in late.
+-export const THEME_BOOT_SCRIPT = `try{var t=localStorage.getItem('${THEME_STORAGE_KEY}');if(t==='clay'||t==='glass')document.documentElement.dataset.theme=t}catch(e){}`;
++// Runs in <head> before the first paint so dark mode does not flash in late.
++export const THEME_BOOT_SCRIPT = `try{var t=localStorage.getItem('${THEME_STORAGE_KEY}');if(t==='dark'||t==='glass')document.documentElement.classList.add('dark')}catch(e){}`;
+diff --git a/src/styles.css b/src/styles.css
+index a1f6f84..ecbd91f 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -225,40 +225,65 @@
+   --sidebar-ring: oklch(0.704 0.04 256.788);
+ }
+ 
+-.dark {
++html.dark {
+   color-scheme: dark;
+-  --background: oklch(0.129 0.042 264.695);
+-  --foreground: oklch(0.984 0.003 247.858);
+-  --card: oklch(0.208 0.042 265.755);
+-  --card-foreground: oklch(0.984 0.003 247.858);
+-  --popover: oklch(0.208 0.042 265.755);
+-  --popover-foreground: oklch(0.984 0.003 247.858);
+-  --primary: oklch(0.929 0.013 255.508);
+-  --primary-foreground: oklch(0.208 0.042 265.755);
+-  --secondary: oklch(0.279 0.041 260.031);
+-  --secondary-foreground: oklch(0.984 0.003 247.858);
+-  --muted: oklch(0.279 0.041 260.031);
+-  --muted-foreground: oklch(0.704 0.04 256.788);
+-  --accent: oklch(0.279 0.041 260.031);
+-  --accent-foreground: oklch(0.984 0.003 247.858);
+-  --destructive: oklch(0.704 0.191 22.216);
+-  --destructive-foreground: oklch(0.984 0.003 247.858);
+-  --border: oklch(1 0 0 / 10%);
+-  --input: oklch(1 0 0 / 15%);
+-  --ring: oklch(0.551 0.027 264.364);
+-  --chart-1: oklch(0.488 0.243 264.376);
+-  --chart-2: oklch(0.696 0.17 162.48);
+-  --chart-3: oklch(0.769 0.188 70.08);
+-  --chart-4: oklch(0.627 0.265 303.9);
+-  --chart-5: oklch(0.645 0.246 16.439);
+-  --sidebar: oklch(0.208 0.042 265.755);
+-  --sidebar-foreground: oklch(0.984 0.003 247.858);
+-  --sidebar-primary: oklch(0.488 0.243 264.376);
+-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
+-  --sidebar-accent: oklch(0.279 0.041 260.031);
+-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
+-  --sidebar-border: oklch(1 0 0 / 10%);
+-  --sidebar-ring: oklch(0.551 0.027 264.364);
++  --color-pale-sky: oklch(0.32 0.05 248);
++  --color-icy-blue: oklch(0.38 0.06 230);
++  --color-success: oklch(0.78 0.12 162);
++  --color-warning: oklch(0.82 0.12 70);
++  --color-light-primary: oklch(0.92 0.02 250);
++  --color-light-on-primary: oklch(0.2 0.02 265);
++  --color-light-primary-container: oklch(0.84 0.03 250);
++  --color-light-on-primary-container: oklch(0.22 0.02 265);
++  --color-light-secondary: oklch(0.76 0.09 278);
++  --color-light-on-secondary: oklch(0.18 0.03 275);
++  --color-light-secondary-container: oklch(0.33 0.06 275);
++  --color-light-on-secondary-container: oklch(0.93 0.02 250);
++  --color-light-tertiary: oklch(0.8 0.06 225);
++  --color-light-on-tertiary: oklch(0.2 0.03 235);
++  --color-light-tertiary-container: oklch(0.36 0.05 230);
++  --color-light-on-tertiary-container: oklch(0.93 0.03 225);
++  --color-light-error: oklch(0.72 0.16 25);
++  --color-light-on-error: oklch(0.18 0.04 25);
++  --color-light-error-container: oklch(0.32 0.08 25);
++  --color-light-on-error-container: oklch(0.9 0.05 25);
++  --color-light-background: oklch(0.17 0.008 265);
++  --color-light-on-background: oklch(0.93 0.006 265);
++  --color-light-surface: oklch(0.17 0.008 265);
++  --color-light-surface-dim: oklch(0.14 0.008 265);
++  --color-light-surface-bright: oklch(0.3 0.01 265);
++  --color-light-surface-container-lowest: oklch(0.225 0.01 265);
++  --color-light-surface-container-low: oklch(0.2 0.009 265);
++  --color-light-surface-container: oklch(0.26 0.011 265);
++  --color-light-surface-container-high: oklch(0.29 0.012 265);
++  --color-light-surface-container-highest: oklch(0.32 0.013 265);
++  --color-light-on-surface: oklch(0.93 0.006 265);
++  --color-light-surface-variant: oklch(0.3 0.04 250);
++  --color-light-on-surface-variant: oklch(0.75 0.012 265);
++  --color-light-outline: oklch(0.58 0.012 265);
++  --color-light-outline-variant: oklch(0.34 0.012 265);
++  --color-light-inverse-surface: oklch(0.08 0.005 265);
++  --color-light-inverse-on-surface: oklch(0.95 0.005 265);
++  --color-light-inverse-primary: oklch(0.76 0.09 278);
++  --background: oklch(0.17 0.008 265);
++  --foreground: oklch(0.93 0.006 265);
++  --card: oklch(0.225 0.01 265);
++  --card-foreground: oklch(0.93 0.006 265);
++  --popover: oklch(0.26 0.011 265);
++  --popover-foreground: oklch(0.93 0.006 265);
++  --primary: oklch(0.92 0.02 250);
++  --primary-foreground: oklch(0.2 0.02 265);
++  --secondary: oklch(0.33 0.06 275);
++  --secondary-foreground: oklch(0.93 0.02 250);
++  --muted: oklch(0.26 0.011 265);
++  --muted-foreground: oklch(0.75 0.012 265);
++  --accent: oklch(0.29 0.012 265);
++  --accent-foreground: oklch(0.93 0.006 265);
++  --destructive: oklch(0.72 0.16 25);
++  --destructive-foreground: oklch(0.18 0.04 25);
++  --border: oklch(0.34 0.012 265);
++  --input: oklch(0.34 0.012 265);
++  --ring: oklch(0.76 0.09 278);
+ }
+ 
+ @layer base {
+@@ -299,266 +324,14 @@
+   scrollbar-width: none;
+ }
+ 
+-/*
+- * Themes. The Profile screen sets html[data-theme]; each theme only overrides
+- * tokens (plus a few surface effects), so components keep using light-* classes.
+- * No attribute = the standard look.
+- */
+-
+-/* ---- Clay: soft pastel, puffy surfaces (light) ---- */
+-html[data-theme="clay"] {
+-  --color-pale-sky: oklch(0.91 0.055 250);
+-  --color-icy-blue: oklch(0.89 0.065 200);
+-  --color-wisteria-blue: oklch(0.72 0.1 290);
+-
+-  --color-light-primary: oklch(0.47 0.15 288);
+-  --color-light-on-primary: oklch(1 0 0);
+-  --color-light-primary-container: oklch(0.56 0.14 288);
+-  --color-light-on-primary-container: oklch(0.97 0.02 288);
+-  --color-light-secondary: oklch(0.5 0.14 310);
+-  --color-light-on-secondary: oklch(1 0 0);
+-  --color-light-secondary-container: oklch(0.91 0.055 250);
+-  --color-light-on-secondary-container: oklch(0.28 0.06 285);
+-  --color-light-tertiary: oklch(0.45 0.09 215);
+-  --color-light-tertiary-container: oklch(0.89 0.065 200);
+-  --color-light-on-tertiary-container: oklch(0.28 0.06 240);
+-  --color-light-error-container: oklch(0.92 0.05 20);
+-  --color-light-background: oklch(0.945 0.028 290);
+-  --color-light-on-background: oklch(0.28 0.05 285);
+-  --color-light-surface: oklch(0.945 0.028 290);
+-  --color-light-surface-dim: oklch(0.89 0.035 290);
+-  --color-light-surface-bright: oklch(0.97 0.02 290);
+-  --color-light-surface-container-lowest: oklch(0.985 0.012 290);
+-  --color-light-surface-container-low: oklch(0.96 0.024 290);
+-  --color-light-surface-container: oklch(0.93 0.034 290);
+-  --color-light-surface-container-high: oklch(0.91 0.04 290);
+-  --color-light-surface-container-highest: oklch(0.89 0.045 290);
+-  --color-light-on-surface: oklch(0.28 0.05 285);
+-  --color-light-surface-variant: oklch(0.91 0.055 250);
+-  --color-light-on-surface-variant: oklch(0.43 0.04 285);
+-  --color-light-outline: oklch(0.6 0.04 288);
+-  --color-light-outline-variant: oklch(0.86 0.04 290);
+-  --color-light-inverse-surface: oklch(0.33 0.07 288);
+-  --color-light-inverse-on-surface: oklch(0.97 0.015 290);
+-  --color-light-inverse-primary: oklch(0.86 0.07 288);
+-
+-  --radius-sm: 10px;
+-  --radius-md: 14px;
+-  --radius-lg: 18px;
+-  --radius-xl: 24px;
+-
+-  --background: oklch(0.945 0.028 290);
+-  --foreground: oklch(0.28 0.05 285);
+-  --card: oklch(0.985 0.012 290);
+-  --card-foreground: oklch(0.28 0.05 285);
+-  --popover: oklch(0.985 0.012 290);
+-  --popover-foreground: oklch(0.28 0.05 285);
+-  --primary: oklch(0.47 0.15 288);
+-  --muted: oklch(0.96 0.024 290);
+-  --muted-foreground: oklch(0.43 0.04 285);
+-  --border: oklch(0.86 0.04 290);
+-  --input: oklch(0.86 0.04 290);
+-
+-  --clay-shade: oklch(0.55 0.1 288 / 0.2);
+-  --clay-shade-soft: oklch(0.55 0.1 288 / 0.12);
+-  --clay-light: oklch(1 0 0 / 0.95);
+-}
+-
+-html[data-theme="clay"] .rounded {
++/* Cards: rounder corners and a soft lift. */
++:is(section, article, div, form, details).bg-light-surface-container-lowest:is(.rounded, .rounded-md, .rounded-lg) {
+   border-radius: 16px;
++  box-shadow: 0 6px 20px oklch(0.25 0.02 265 / 0.07);
+ }
+ 
+-/* Raised cards and panels. */
+-html[data-theme="clay"] .bg-light-surface-container-lowest {
+-  border-color: transparent;
+-  box-shadow:
+-    var(--tw-ring-shadow, 0 0 #0000),
+-    8px 10px 22px var(--clay-shade),
+-    inset -4px -5px 9px var(--clay-shade-soft),
+-    inset 4px 5px 9px var(--clay-light);
+-}
+-
+-/* Small tiles inside cards sit lower. */
+-html[data-theme="clay"] :is(a, button, label, li, article).bg-light-surface-container-low,
+-html[data-theme="clay"] :is(a, button, label, li, article).bg-light-surface {
+-  border-color: transparent;
+-  box-shadow:
+-    var(--tw-ring-shadow, 0 0 #0000),
+-    4px 5px 12px var(--clay-shade-soft),
+-    inset -3px -3px 6px var(--clay-shade-soft),
+-    inset 3px 3px 6px var(--clay-light);
+-}
+-
+-/* Solid buttons look moulded. */
+-html[data-theme="clay"] :is(a, button).bg-light-primary,
+-html[data-theme="clay"] :is(a, button).bg-light-secondary {
+-  box-shadow:
+-    var(--tw-ring-shadow, 0 0 #0000),
+-    5px 6px 14px oklch(0.45 0.15 290 / 0.35),
+-    inset -3px -4px 7px oklch(0.2 0.1 290 / 0.35),
+-    inset 3px 4px 7px oklch(1 0 0 / 0.35);
+-}
+-
+-/* Fields are pressed in. */
+-html[data-theme="clay"] :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
+-  box-shadow:
+-    var(--tw-ring-shadow, 0 0 #0000),
+-    inset 3px 4px 8px var(--clay-shade),
+-    inset -3px -3px 6px var(--clay-light);
+-}
+-
+-/* ---- Glass: frosted panels over a deep gradient (dark) ---- */
+-html[data-theme="glass"] {
+-  color-scheme: dark;
+-
+-  --color-pale-sky: oklch(0.72 0.11 245 / 0.28);
+-  --color-icy-blue: oklch(0.78 0.1 215 / 0.3);
+-  --color-wisteria-blue: oklch(0.76 0.1 280);
+-  --color-success: oklch(0.82 0.14 160);
+-  --color-warning: oklch(0.84 0.13 80);
+-
+-  --color-light-primary: oklch(0.9 0.055 235);
+-  --color-light-on-primary: oklch(0.2 0.04 268);
+-  --color-light-primary-container: oklch(1 0 0 / 0.16);
+-  --color-light-on-primary-container: oklch(0.94 0.03 240);
+-  --color-light-secondary: oklch(0.8 0.1 280);
+-  --color-light-on-secondary: oklch(0.2 0.05 275);
+-  --color-light-secondary-container: oklch(0.65 0.13 278 / 0.3);
+-  --color-light-on-secondary-container: oklch(0.95 0.025 250);
+-  --color-light-tertiary: oklch(0.84 0.07 222);
+-  --color-light-on-tertiary: oklch(0.2 0.04 240);
+-  --color-light-tertiary-container: oklch(0.78 0.1 215 / 0.3);
+-  --color-light-on-tertiary-container: oklch(0.95 0.025 220);
+-  --color-light-error: oklch(0.78 0.14 24);
+-  --color-light-on-error: oklch(0.2 0.05 25);
+-  --color-light-error-container: oklch(0.6 0.2 26 / 0.28);
+-  --color-light-on-error-container: oklch(0.9 0.06 24);
+-  --color-light-background: oklch(0.15 0.04 272);
+-  --color-light-on-background: oklch(0.96 0.01 260);
+-  /* See-through, so the gradient on <html> shows behind every page. */
+-  --color-light-surface: oklch(0 0 0 / 0.1);
+-  --color-light-surface-dim: oklch(0.12 0.035 272);
+-  --color-light-surface-bright: oklch(1 0 0 / 0.12);
+-  --color-light-surface-container-lowest: oklch(1 0 0 / 0.08);
+-  --color-light-surface-container-low: oklch(1 0 0 / 0.05);
+-  --color-light-surface-container: oklch(1 0 0 / 0.1);
+-  --color-light-surface-container-high: oklch(1 0 0 / 0.14);
+-  --color-light-surface-container-highest: oklch(1 0 0 / 0.18);
+-  --color-light-on-surface: oklch(0.96 0.01 260);
+-  --color-light-surface-variant: oklch(0.72 0.11 245 / 0.28);
+-  --color-light-on-surface-variant: oklch(0.82 0.025 262);
+-  --color-light-outline: oklch(1 0 0 / 0.4);
+-  --color-light-outline-variant: oklch(1 0 0 / 0.16);
+-  --color-light-inverse-surface: oklch(0.1 0.03 272);
+-  --color-light-inverse-on-surface: oklch(0.96 0.01 260);
+-  --color-light-inverse-primary: oklch(0.8 0.1 280);
+-
+-  --background: oklch(0.15 0.04 272);
+-  --foreground: oklch(0.96 0.01 260);
+-  --card: oklch(0.24 0.05 272);
+-  --card-foreground: oklch(0.96 0.01 260);
+-  --popover: oklch(0.24 0.05 272);
+-  --popover-foreground: oklch(0.96 0.01 260);
+-  --primary: oklch(0.9 0.055 235);
+-  --primary-foreground: oklch(0.2 0.04 268);
+-  --secondary: oklch(0.3 0.05 272);
+-  --secondary-foreground: oklch(0.96 0.01 260);
+-  --muted: oklch(0.27 0.045 272);
+-  --muted-foreground: oklch(0.82 0.025 262);
+-  --accent: oklch(0.32 0.06 275);
+-  --accent-foreground: oklch(0.96 0.01 260);
+-  --border: oklch(1 0 0 / 0.16);
+-  --input: oklch(1 0 0 / 0.2);
+-  --ring: oklch(0.8 0.1 280);
+-}
+-
+-html[data-theme="glass"] {
+-  background-color: oklch(0.15 0.04 272);
+-  background-image:
+-    radial-gradient(60rem 40rem at 8% -10%, oklch(0.42 0.13 278 / 0.6), transparent 62%),
+-    radial-gradient(50rem 36rem at 100% 15%, oklch(0.44 0.11 255 / 0.45), transparent 62%),
+-    radial-gradient(48rem 40rem at 45% 110%, oklch(0.4 0.12 295 / 0.4), transparent 62%);
+-  background-attachment: fixed;
+-}
+-
+-/* Frosted panels: cards, menus, dialogs and the bars that content scrolls under. */
+-html[data-theme="glass"] .bg-light-surface-container-lowest,
+-html[data-theme="glass"] :is(header, aside, nav).bg-light-surface-container-low,
+-html[data-theme="glass"] :is(header, nav)[class*="bg-light-surface-container-lowest"] {
+-  backdrop-filter: blur(18px) saturate(1.4);
+-  box-shadow:
+-    var(--tw-ring-shadow, 0 0 #0000),
+-    inset 0 1px 0 oklch(1 0 0 / 0.14),
+-    0 10px 30px oklch(0 0 0 / 0.22);
+-}
+-
+-/* One frosted layer per panel: buttons, fields and cards inside a frosted panel stay flat.
+-   Stacked blurs repaint each other on hover and flicker. */
+-html[data-theme="glass"] .bg-light-surface-container-lowest .bg-light-surface-container-lowest,
+-html[data-theme="glass"] :is(button, a, input, select, textarea).bg-light-surface-container-lowest {
+-  backdrop-filter: none;
+-  box-shadow: var(--tw-ring-shadow, 0 0 #0000);
+-}
+-
+-/* Dialog backdrops blur the page behind them. */
+-html[data-theme="glass"] [class*="bg-light-inverse-surface/"] {
+-  backdrop-filter: blur(6px);
+-}
+-
+-/* The toast needs an edge to stand out from the dark page. */
+-html[data-theme="glass"] .bg-light-inverse-surface {
+-  border: 1px solid oklch(1 0 0 / 0.16);
+-}
+-
+-/* Preview swatches for the theme picker: fixed colours, whatever theme is on. */
+-.theme-swatch {
+-  position: relative;
+-  height: 56px;
+-  border-radius: 8px;
+-  overflow: hidden;
+-}
+-.theme-swatch::after {
+-  content: "";
+-  position: absolute;
+-  inset: 12px 28% 12px 12px;
+-}
+-/* The profile page's theme buttons. */
+-.theme-swatch-small {
+-  height: 32px;
+-}
+-.theme-swatch-small::after {
+-  inset: 7px 28% 7px 7px;
+-}
+-.theme-swatch-standard {
+-  background: oklch(0.9616 0.0057 84.57);
+-  border: 1px solid oklch(0.8639 0.0072 88.65);
+-}
+-.theme-swatch-standard::after {
+-  background: oklch(1 0 0);
+-  border: 1px solid oklch(0.8639 0.0072 88.65);
+-  border-radius: 3px;
+-}
+-.theme-swatch-clay {
+-  background: oklch(0.93 0.04 290);
+-}
+-.theme-swatch-clay::after {
+-  background: oklch(0.985 0.012 290);
+-  border-radius: 14px;
+-  box-shadow:
+-    var(--tw-ring-shadow, 0 0 #0000),
+-    5px 6px 12px oklch(0.55 0.1 288 / 0.3),
+-    inset -3px -3px 6px oklch(0.55 0.1 288 / 0.16),
+-    inset 3px 3px 6px oklch(1 0 0);
+-}
+-.theme-swatch-glass {
+-  background:
+-    radial-gradient(circle at 15% 10%, oklch(0.42 0.13 278), transparent 60%),
+-    radial-gradient(circle at 95% 90%, oklch(0.44 0.11 255), transparent 60%),
+-    oklch(0.15 0.04 272);
+-}
+-.theme-swatch-glass::after {
+-  background: oklch(1 0 0 / 0.14);
+-  border: 1px solid oklch(1 0 0 / 0.3);
+-  border-radius: 8px;
+-  backdrop-filter: blur(6px);
++/* Tiles inside cards. */
++:is(a, button, li, article, label, div).bg-light-surface-container-low:is(.rounded, .rounded-md, .rounded-lg),
++:is(a, button, li, article, label, div).bg-light-surface:is(.rounded, .rounded-md, .rounded-lg) {
++  border-radius: 12px;
+ }
