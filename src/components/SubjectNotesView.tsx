@@ -735,9 +735,9 @@ export function SubjectNotesView() {
         onClick={() => setUploadOpen(true)}
         aria-label="Upload material"
         title="Upload material"
-        className="lg:hidden fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 inline-flex items-center justify-center w-12 h-12 rounded-full bg-light-secondary text-light-on-secondary shadow-lg transition-transform duration-150 active:scale-90 motion-reduce:transform-none"
+        className="lg:hidden fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 inline-flex items-center justify-center w-14 h-14 rounded-full bg-light-secondary text-light-on-secondary shadow-lg transition-transform duration-150 active:scale-90 motion-reduce:transform-none"
       >
-        <FileUp className="w-5 h-5" aria-hidden="true" />
+        <FileUp className="w-6 h-6" aria-hidden="true" />
       </button>
 
       <RenameNoteModal
