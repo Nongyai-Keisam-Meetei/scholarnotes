@@ -81,7 +81,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "Scholar Notes — Collaborative Study Workspace" },
       { name: "description", content:
           "Collaborative university study workspace for subject notes, PDFs, rich-text LaTeX editing, notice board bulletins, calendar planning, and class attendance tracking." },
