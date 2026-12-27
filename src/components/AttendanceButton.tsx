@@ -35,10 +35,13 @@ export function AttendanceButton({ attended, onToggle }: AttendanceButtonProps) 
       type="button"
       onClick={handleClick}
       aria-pressed={attended}
+      // Phones show only the icon; the name is kept for screen readers.
+      aria-label={attended ? 'Attended' : 'Mark attended'}
+      title={attended ? 'Attended' : 'Mark attended'}
       whileTap={{ scale: 0.93 }}
       animate={celebrate ? { scale: [1, 1.08, 1] } : { scale: 1 }}
       transition={{ duration: 0.35, ease: [0.2, 0, 0, 1] }}
-      className={`relative inline-flex items-center justify-center gap-1.5 w-[8.5rem] px-2 py-1.5 rounded-sm border border-light-outline-variant text-label-md shrink-0 whitespace-nowrap transition-colors duration-150 ${
+      className={`relative inline-flex items-center justify-center gap-1.5 w-10 h-10 sm:w-[8.5rem] sm:h-auto sm:px-2 sm:py-1.5 rounded-sm border border-light-outline-variant text-label-md shrink-0 whitespace-nowrap transition-colors duration-150 ${
         attended
           ? 'bg-light-secondary-container text-light-secondary font-mono'
           : 'bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low font-label'
@@ -63,14 +66,14 @@ export function AttendanceButton({ attended, onToggle }: AttendanceButtonProps) 
             animate={{ scale: 1, rotate: 0 }}
             transition={{ type: 'spring', stiffness: 500, damping: 18 }}
           >
-            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <CheckCircle2 className="w-5 h-5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
           </motion.span>
-          <span>Attended</span>
+          <span className="hidden sm:inline">Attended</span>
         </>
       ) : (
         <>
-          <Circle className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>Mark attended</span>
+          <Circle className="w-5 h-5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+          <span className="hidden sm:inline">Mark attended</span>
         </>
       )}
     </motion.button>

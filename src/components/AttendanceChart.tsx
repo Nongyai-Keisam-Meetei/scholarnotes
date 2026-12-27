@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import type { SubjectCode } from '@/lib/scholar-data';
+import { attendanceHint } from '@/lib/weekly-schedule';
 
 export interface AttendanceBar {
   code: string;
@@ -14,16 +15,18 @@ export interface AttendanceBar {
 const MINIMUM = 80;
 const percent = (row: AttendanceBar) => (row.total ? Math.round((row.attended / row.total) * 100) : 0);
 
+const needsClasses = (row: AttendanceBar) => row.total > 0 && percent(row) < MINIMUM;
+
 /** One column per course, against the 80% line. Tap a column for its details. */
 export function AttendanceChart({ rows }: { rows: AttendanceBar[] }) {
   const [picked, setPicked] = useState<string | null>(null);
   const row = rows.find((r) => r.code === picked);
 
   return (
-    <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-3 sm:p-5 flex flex-col gap-3">
-      <div className="flex gap-1.5">
+    <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded px-2 py-3 sm:p-5 flex flex-col gap-3">
+      <div className="flex gap-1">
         {/* Scale */}
-        <div className="relative w-7 h-40 mt-5 shrink-0 font-mono text-[10px] text-light-on-surface-variant" aria-hidden="true">
+        <div className="relative w-7 sm:w-8 h-40 mt-5 shrink-0 font-mono text-[10px] text-light-on-surface-variant" aria-hidden="true">
           {[100, MINIMUM, 40, 0].map((tick) => (
             <span key={tick} className="absolute right-0 translate-y-1/2 leading-none" style={{ bottom: `${tick}%` }}>
               {tick}%
@@ -50,11 +53,11 @@ export function AttendanceChart({ rows }: { rows: AttendanceBar[] }) {
                   onPointerEnter={(e) => e.pointerType === 'mouse' && setPicked(r.code)}
                   aria-pressed={picked === r.code}
                   aria-label={`${r.code} ${r.name}: ${r.total ? `${pct}%, ${r.attended} of ${r.total} classes${below ? ', below 80%' : ''}` : 'no classes yet'}`}
-                  className={`relative flex-1 min-w-[2.4rem] flex flex-col items-center rounded-sm ${picked === r.code ? 'bg-light-surface-container' : ''}`}
+                  className={`relative flex-1 min-w-[1.9rem] sm:min-w-[2.6rem] flex flex-col items-center rounded-sm ${picked === r.code ? 'bg-light-surface-container' : ''}`}
                 >
                   <span className="relative block w-full h-40 mt-5">
                     <span
-                      className={`absolute bottom-0 left-1/2 -translate-x-1/2 w-3/5 max-w-10 rounded-t ${below ? 'bg-light-error' : 'bg-light-secondary'}`}
+                      className={`absolute bottom-0 left-1/2 -translate-x-1/2 w-2/3 sm:w-3/5 max-w-10 rounded-t ${below ? 'bg-light-error' : 'bg-light-secondary'}`}
                       style={{ height: `${pct}%` }}
                     />
                     <span
@@ -64,8 +67,11 @@ export function AttendanceChart({ rows }: { rows: AttendanceBar[] }) {
                       {r.total ? `${pct}%` : '–'}
                     </span>
                   </span>
-                  <span className="mt-1.5 pb-1 font-mono text-[10px] text-light-on-surface-variant whitespace-nowrap">
-                    {r.code}
+                  {/* Phones stack "CH" over "1101" so every course fits without scrolling. */}
+                  <span className="mt-1.5 pb-1 flex flex-col sm:flex-row items-center font-mono text-[10px] leading-tight text-light-on-surface-variant whitespace-nowrap">
+                    {r.code.split(/(?=\d)(?<=\D)/).map((part) => (
+                      <span key={part}>{part}</span>
+                    ))}
                   </span>
                 </button>
               );
@@ -74,13 +80,16 @@ export function AttendanceChart({ rows }: { rows: AttendanceBar[] }) {
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 min-h-9 border-t border-light-outline-variant pt-3" aria-live="polite">
+      <div className="sm:hidden flex items-center justify-between gap-3 min-h-9 border-t border-light-outline-variant pt-3" aria-live="polite">
         {row ? (
           <>
             <p className="min-w-0 font-body text-body-sm text-light-on-surface">
               {row.name}
               <span className="block font-mono text-label-sm text-light-on-surface-variant">
                 {row.total ? `${row.attended} of ${row.total} classes attended` : 'No classes yet'}
+              </span>
+              <span className={`block font-label text-label-md ${needsClasses(row) ? 'text-light-error' : 'text-light-secondary'}`}>
+                {attendanceHint(row.attended, row.total)}
               </span>
             </p>
             {row.link && (
@@ -93,6 +102,29 @@ export function AttendanceChart({ rows }: { rows: AttendanceBar[] }) {
           <p className="font-body text-body-sm text-light-on-surface-variant">Tap a bar for details. Red is below 80%.</p>
         )}
       </div>
+
+      {/* Larger screens have room to show every course's details at once. */}
+      <ul className="hidden sm:grid sm:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-3 border-t border-light-outline-variant pt-4">
+        {rows.map((r) => (
+          <li key={r.code} className="min-w-0">
+            <p className="font-label text-label-md text-light-on-surface truncate">
+              {r.link ? (
+                <Link to="/subject-notes" search={{ subject: r.link }} className="hover:underline">
+                  {r.code} · {r.name}
+                </Link>
+              ) : (
+                `${r.code} · ${r.name}`
+              )}
+            </p>
+            <p className="font-mono text-label-sm text-light-on-surface-variant">
+              {r.attended}/{r.total} attended
+            </p>
+            <p className={`font-body text-body-sm ${needsClasses(r) ? 'text-light-error' : 'text-light-secondary'}`}>
+              {attendanceHint(r.attended, r.total)}
+            </p>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

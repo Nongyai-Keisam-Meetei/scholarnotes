@@ -84,7 +84,7 @@ export function SubjectNotesView() {
 
   const [prevParam, setPrevParam] = useState<string | null>(paramSubject);
   const [activeSubject, setActiveSubject] = useState<SubjectFilter>(
-    validParamSubject || 'MA1102'
+    validParamSubject || 'all'
   );
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('all');
   const [dateFilter, setDateFilter] = useState<DateFilter>('any');
@@ -801,7 +801,7 @@ export function SubjectNotesView() {
       <LazyUploadModal
         open={uploadOpen}
         onClose={() => setUploadOpen(false)}
-        defaultSubject={activeSubject === 'all' ? 'MA1102' : activeSubject}
+        defaultSubject={activeSubject === 'all' ? '' : activeSubject}
         heading="Upload file to subject"
         onUploaded={(sub, newId) => {
           setActiveSubject(sub);

@@ -135,7 +135,7 @@ export function ProfileView() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-3">
               {subjects.map((sub) => {
                 const pct = sub.total ? Math.round((sub.attended / sub.total) * 100) : 0;
-                const below = pct < 80;
+                const below = sub.total > 0 && pct < 80;
                 const chipClass = below
                   ? 'bg-light-error-container text-light-on-error-container'
                   : sub.tone === 'icy-blue'

@@ -17,23 +17,12 @@ import { LazyUploadModal } from './LazyUploadModal';
 import {
   RecentFile,
   ResourceItem,
-  SubjectCode,
   triggerFileDownload,
 } from '@/lib/scholar-data';
 import { normalizeCode } from '@/lib/weekly-schedule';
 import { downloadSharedZip, getSharedFile, isImageSet, openInDrive } from '@/lib/drive-client';
 import { isImageFile, isPdfFile } from '@/lib/drive-files';
 import { openedLabel, resolveRecent } from '@/lib/recent-files';
-
-interface TrackerRow {
-  code: string;
-  name: string;
-  attended: number;
-  total: number;
-  /** The subject-notes page for this row, when there is one. */
-  link: SubjectCode | null;
-  bar: string;
-}
 
 export function DashboardView() {
   const {
@@ -65,39 +54,14 @@ export function DashboardView() {
     [recentFiles, resources]
   );
 
-  // The attendance tracker follows the weekly timetable once the student has one; before that it
-  // shows the starter subjects.
-  const TRACKER_BARS = ['bg-light-secondary', 'bg-accent', 'bg-icy-blue'];
-  const trackerRows: TrackerRow[] = attendanceTracker
-    ? attendanceTracker.map((course, index) => ({
-        code: course.code,
-        name: course.name,
-        attended: course.attended,
-        total: course.total,
-        link: subjects.find((s) => normalizeCode(s.code) === course.code)?.code ?? null,
-        bar: TRACKER_BARS[index % TRACKER_BARS.length]!,
-      }))
-    : subjects.map((sub) => ({
-        code: sub.code,
-        name: sub.name,
-        attended: sub.attended,
-        total: sub.total,
-        link: sub.code,
-        bar:
-          sub.barColor === 'accent'
-            ? 'bg-accent'
-            : sub.barColor === 'wisteria'
-              ? 'bg-wisteria-blue'
-              : 'bg-light-secondary',
-      }));
-  const breakdownRows = attendanceTracker
-    ? trackerRows
-    : trackerRows.filter((row) => ['MA1102', 'EE1101', 'EC1102', 'ES1101'].includes(row.code));
-
-  const scrollToAnalytics = () => {
-    const el = document.getElementById('analytics-section');
-    el?.scrollIntoView({ behavior: 'smooth' });
-  };
+  // One row per course in the weekly timetable.
+  const trackerRows = (attendanceTracker ?? []).map((course) => ({
+    code: course.code,
+    name: course.name,
+    attended: course.attended,
+    total: course.total,
+    link: subjects.some((s) => s.code === course.code) ? course.code : null,
+  }));
 
   const handleOpen = (file: RecentFile, item: ResourceItem) => {
     recordRecentFile(item);
@@ -140,7 +104,7 @@ export function DashboardView() {
   };
 
   return (
-    <AppShell activeNav="dashboard" onAttendanceClick={scrollToAnalytics}>
+    <AppShell activeNav="dashboard">
       {/* Page Header & Unified Search */}
       <header className="flex flex-row items-end lg:flex-col lg:items-stretch xl:flex-row xl:items-center justify-between gap-3 lg:gap-4 border-b border-light-outline-variant pb-6">
         <div className="flex flex-col gap-1 min-w-0 lg:shrink-0">
@@ -253,12 +217,12 @@ export function DashboardView() {
                     </span>
                   </div>
                   {session.title !== session.subjectCode && (
-                    <h3 className="font-title text-title-md text-light-on-surface truncate">
+                    <h3 className="font-title text-title-md text-light-on-surface line-clamp-2">
                       {session.title}
                     </h3>
                   )}
                   {(session.location || session.instructor) && (
-                    <p className="font-body text-body-sm text-light-on-surface-variant truncate">
+                    <p className="font-body text-body-sm text-light-on-surface-variant line-clamp-2">
                       {[session.location, session.instructor].filter(Boolean).join(' · ')}
                     </p>
                   )}
@@ -266,7 +230,7 @@ export function DashboardView() {
 
                 <div className="flex flex-col items-center gap-1">
                   {session.notHeld ? (
-                    <span className="inline-flex items-center justify-center w-[8.5rem] px-2 py-1.5 rounded-sm border border-dashed border-light-outline-variant font-label text-label-md text-light-on-surface-variant whitespace-nowrap">
+                    <span className="inline-flex items-center justify-center sm:w-[8.5rem] px-2 py-2.5 sm:py-1.5 rounded-sm border border-dashed border-light-outline-variant font-label text-label-md text-light-on-surface-variant whitespace-nowrap">
                       No class
                     </span>
                   ) : (
@@ -287,7 +251,14 @@ export function DashboardView() {
                       }
                       className="px-1 py-0.5 font-body text-[0.6875rem] leading-tight text-light-on-surface-variant opacity-75 hover:opacity-100 underline underline-offset-2 whitespace-nowrap"
                     >
-                      {session.notHeld ? 'Undo' : "Class didn't happen"}
+                      {session.notHeld ? (
+                        'Undo'
+                      ) : (
+                        <>
+                          <span className="sm:hidden">No class?</span>
+                          <span className="hidden sm:inline">Class didn&apos;t happen</span>
+                        </>
+                      )}
                     </button>
                   )}
                 </div>
@@ -371,67 +342,6 @@ export function DashboardView() {
           </span>
         </div>
         {trackerRows.length > 0 && <AttendanceChart rows={trackerRows} />}
-      </section>
-
-      {/* Bottom: Full-Width Attendance Breakdown */}
-      <section
-        id="analytics-section"
-        aria-label="Attendance breakdown"
-        className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-6 flex flex-col gap-6"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-light-outline-variant pb-4">
-          <div>
-            <h2 className="font-headline text-title-lg text-light-on-surface">
-              Attendance breakdown
-            </h2>
-            <p className="font-body text-body-sm text-light-on-surface-variant">
-              Minimum 80% required per subject.
-            </p>
-          </div>
-          <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums">
-            This term
-          </span>
-        </div>
-
-        {breakdownRows.length === 0 ? (
-          <p className="font-body text-body-md text-light-on-surface-variant">
-            Add your weekly schedule in your{' '}
-            <Link to="/profile" className="text-light-secondary hover:underline">
-              profile
-            </Link>{' '}
-            and your attendance will be tracked here.
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-4">
-            {breakdownRows.map((row) => {
-              const pct = row.total ? Math.round((row.attended / row.total) * 100) : 0;
-              const below = row.total > 0 && pct < 80;
-              return (
-                <div key={row.code} className="flex flex-col gap-1.5 min-w-0">
-                  <div className="flex items-center justify-between text-body-sm gap-2">
-                    <span className="font-label text-label-md text-light-on-surface truncate">
-                      {row.code} · {row.name}
-                    </span>
-                    <span
-                      className={`font-mono text-label-sm tabular-nums shrink-0 ${
-                        below ? 'text-light-error' : 'text-light-secondary'
-                      }`}
-                    >
-                      {pct}% ({row.attended}/{row.total})
-                      {below ? ' · Below 80%' : ''}
-                    </span>
-                  </div>
-                  <div className="w-full h-2 rounded-sm bg-light-surface-container overflow-hidden">
-                    <div
-                      className={`h-full rounded-sm transition-all duration-200 ${below ? 'bg-light-error' : row.bar}`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </section>
 
       {/* Upload Modal */}

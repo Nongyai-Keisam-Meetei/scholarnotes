@@ -1,12 +1,6 @@
 import type { ThemeName } from './theme';
-export type SubjectCode =
-  | 'MA1102'
-  | 'EE1101'
-  | 'EC1102'
-  | 'CS1101'
-  | 'ES1101'
-  | 'CS LAB'
-  | 'EE LAB';
+/** A course code from the weekly timetable, such as "CH1101". */
+export type SubjectCode = string;
 
 export type SubjectIconName =
   | 'functions'
@@ -179,104 +173,6 @@ export interface UserPreferences {
   uploadNotifications: boolean;
   theme: ThemeName;
 }
-
-export const INITIAL_SUBJECTS: Subject[] = [
-  {
-    code: 'MA1102',
-    name: 'Engineering Mathematics II',
-    shortName: 'Eng. Mathematics II',
-    sidebarLabel: 'MA1102 · Math II',
-    professor: '',
-    icon: 'functions',
-    attended: 0,
-    total: 0,
-    baseFileCount: 0,
-    pinned: true,
-    tone: 'pale-sky',
-    barColor: 'secondary',
-  },
-  {
-    code: 'EE1101',
-    name: 'Electrical Engineering',
-    shortName: 'Electrical Engineering',
-    sidebarLabel: 'EE1101 · Electrical',
-    professor: '',
-    icon: 'bolt',
-    attended: 0,
-    total: 0,
-    baseFileCount: 0,
-    pinned: true,
-    tone: 'icy-blue',
-    barColor: 'accent',
-  },
-  {
-    code: 'EC1102',
-    name: 'Electrical Eng. & Comm.',
-    shortName: 'Electrical Eng. & Comm.',
-    sidebarLabel: 'EC1102 · EE & Comm',
-    professor: '',
-    icon: 'cell_tower',
-    attended: 0,
-    total: 0,
-    baseFileCount: 0,
-    pinned: true,
-    tone: 'pale-sky',
-    barColor: 'wisteria',
-  },
-  {
-    code: 'CS1101',
-    name: 'Introduction to Computing',
-    shortName: 'Introduction to Computing',
-    sidebarLabel: 'CS1101 · Computing',
-    professor: '',
-    icon: 'terminal',
-    attended: 0,
-    total: 0,
-    baseFileCount: 0,
-    pinned: true,
-    tone: 'icy-blue',
-    barColor: 'secondary',
-  },
-  {
-    code: 'ES1101',
-    name: 'Environmental Sustainability',
-    shortName: 'Env. Sustainability',
-    sidebarLabel: 'ES1101 · Sustainability',
-    professor: '',
-    icon: 'eco',
-    attended: 0,
-    total: 0,
-    baseFileCount: 0,
-    tone: 'error',
-    barColor: 'error',
-  },
-  {
-    code: 'CS LAB',
-    name: 'CS Lab',
-    shortName: 'CS Lab',
-    sidebarLabel: 'CS LAB · Practical',
-    professor: '',
-    icon: 'computer',
-    attended: 0,
-    total: 0,
-    baseFileCount: 0,
-    tone: 'pale-sky',
-    barColor: 'secondary',
-  },
-  {
-    code: 'EE LAB',
-    name: 'EE Lab',
-    shortName: 'EE Lab',
-    sidebarLabel: 'EE LAB · Circuits',
-    professor: '',
-    icon: 'memory',
-    attended: 0,
-    total: 0,
-    baseFileCount: 0,
-    tone: 'icy-blue',
-    barColor: 'accent',
-  },
-];
 
 export const INITIAL_SCHEDULE: ScheduleSession[] = [];
 

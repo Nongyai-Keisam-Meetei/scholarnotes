@@ -46,7 +46,11 @@ export function NoticeBoardView() {
 
   // Modal form state
   const [newCategory, setNewCategory] = useState<NoticeCategory>('exam');
-  const [newSubject, setNewSubject] = useState<SubjectCode>('CS1101');
+  const [pickedSubject, setNewSubject] = useState<SubjectCode>('');
+  // An edited notice keeps its subject, even one that has since left the timetable.
+  const subjectChoices = [...subjects.map((s) => s.code), ...(subjects.length ? [] : ['General'])];
+  const newSubject = pickedSubject || subjectChoices[0]!;
+  if (!subjectChoices.includes(newSubject)) subjectChoices.push(newSubject);
   const [newTitle, setNewTitle] = useState('');
   const [newBody, setNewBody] = useState('');
   const [newDate, setNewDate] = useState('');
@@ -499,9 +503,9 @@ export function NoticeBoardView() {
                     }
                     className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface focus:border-light-secondary focus:outline-none"
                   >
-                    {subjects.map((sub) => (
-                      <option key={sub.code} value={sub.code}>
-                        {sub.code}
+                    {subjectChoices.map((code) => (
+                      <option key={code} value={code}>
+                        {code}
                       </option>
                     ))}
                   </select>

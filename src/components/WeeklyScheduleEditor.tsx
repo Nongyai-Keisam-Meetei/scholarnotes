@@ -77,17 +77,21 @@ export function WeeklyScheduleEditor() {
     setPending(null);
   };
 
-  const clearAll = () => {
-    if (!window.confirm('Remove every class from your weekly schedule?')) return;
-    setWeeklyClasses([]);
-  };
+  const [asking, setAsking] = useState<'clear' | 'reset' | null>(null);
+  const clearAll = () => setAsking('clear');
 
-  const resetToDefault = () => {
-    if (!window.confirm('Replace your weekly schedule and course list with the default Group III timetable?')) return;
+  const confirmAsked = () => {
+    const action = asking;
+    setAsking(null);
+    if (action === 'clear') {
+      setWeeklyClasses([]);
+      return;
+    }
     setWeeklyClasses(DEFAULT_WEEKLY_CLASSES);
     setCourses(DEFAULT_COURSES);
     showToast('Default timetable restored');
   };
+  const resetToDefault = () => setAsking('reset');
 
   const saveCourse = (entry: Course): string | null => {
     const key = normalizeCode(entry.code);
@@ -290,6 +294,22 @@ export function WeeklyScheduleEditor() {
           onCancel={() => setPending(null)}
         />
       )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {asking && (
+          <ConfirmDialog
+            title={asking === 'clear' ? 'Clear all classes?' : 'Reset the timetable?'}
+            message={
+              asking === 'clear'
+                ? 'Every class will be removed from your weekly schedule.'
+                : 'Your schedule and course list will be replaced with the default Group III timetable.'
+            }
+            confirmLabel={asking === 'clear' ? 'Clear all' : 'Reset'}
+            onConfirm={confirmAsked}
+            onCancel={() => setAsking(null)}
+          />
+        )}
       </AnimatePresence>
 
       {dialog && (

@@ -1,6 +1,6 @@
 import { isTeachingDay } from './academic-calendar';
 import { dateKey, formatTimeRange, parseKey } from './dates';
-import type { Course, ScheduleSession, WeeklyClass } from './scholar-data';
+import type { Course, ScheduleSession, Subject, SubjectIconName, WeeklyClass } from './scholar-data';
 
 export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -240,3 +240,68 @@ export function isDateKey(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parseKey(value).getTime());
 }
   
+const SUBJECT_ICONS: Record<string, SubjectIconName> = {
+  MA: 'functions',
+  PH: 'bolt',
+  EE: 'bolt',
+  EC: 'cell_tower',
+  CS: 'terminal',
+  CH: 'eco',
+  ES: 'eco',
+  ME: 'memory',
+};
+
+/** The student's subjects: exactly the course codes in the weekly timetable, in code order. */
+export function subjectsFrom(
+  classes: WeeklyClass[],
+  courses: Course[],
+  tracker: CourseAttendance[] | null = null
+): Subject[] {
+  const names = new Map(courses.map((c) => [normalizeCode(c.code), c]));
+  const marks = new Map((tracker ?? []).map((row) => [row.code, row]));
+  return unique(classes.flatMap((c) => codesIn(c.title)))
+    .sort()
+    .map((code, index) => {
+      const course = names.get(code);
+      const name = course?.name || code;
+      return {
+        code,
+        name,
+        shortName: name,
+        sidebarLabel: name === code ? code : `${code} · ${name}`,
+        professor: course?.faculty ?? '',
+        icon: SUBJECT_ICONS[code.slice(0, 2)] ?? 'computer',
+        attended: marks.get(code)?.attended ?? 0,
+        total: marks.get(code)?.total ?? 0,
+        baseFileCount: 0,
+        pinned: true,
+        tone: index % 2 === 0 ? 'pale-sky' : 'icy-blue',
+        barColor: 'secondary',
+      };
+    });
+}
+
+/** How many classes of a course are timetabled from Monday to Sunday of the week holding `date`. */
+export function classesInWeek(classes: WeeklyClass[], date: Date): number {
+  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate() - weekdayIndex(date));
+  let count = 0;
+  for (let day = 0; day < 7; day++) {
+    const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + day);
+    // Holidays and breaks have no classes; "Library" has no course code and isn't one.
+    if (!isTeachingDay(dateKey(d))) continue;
+    count += classes.filter((c) => c.day === day && codesIn(c.title).length > 0).length;
+  }
+  return count;
+}
+
+/** Whether a class can be skipped, or how many must be attended, to stay at `minimum` percent. */
+export function attendanceHint(attended: number, total: number, minimum = 80): string {
+  if (total === 0) return 'No classes held yet';
+  const spare = attended * 100 - minimum * total;
+  if (spare >= 0) {
+    const skip = Math.floor(spare / minimum);
+    return skip === 0 ? "Can't skip the next class" : `Can skip ${skip} ${skip === 1 ? 'class' : 'classes'}`;
+  }
+  const need = Math.ceil(-spare / (100 - minimum));
+  return `Attend the next ${need === 1 ? 'class' : `${need} classes`} to reach ${minimum}%`;
+}

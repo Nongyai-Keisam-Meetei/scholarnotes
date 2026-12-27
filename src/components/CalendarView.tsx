@@ -1,6 +1,6 @@
 import { ACADEMIC_PREFIX } from '@/lib/academic-calendar';
 import { useEffect, useMemo, useState } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   CalendarClock,
   CalendarPlus,
@@ -12,6 +12,8 @@ import {
   X,
 } from 'lucide-react';
 import { AppShell } from './AppShell';
+import { ConfirmDialog } from './ConfirmDialog';
+import { classesInWeek } from '@/lib/weekly-schedule';
 import { useScholar } from './ScholarProvider';
 import { dateKey, daysOf, eventEnd, formatDayTitle, monthGrid, parseKey } from '@/lib/dates';
 import type { CalendarEvent } from '@/lib/scholar-data';
@@ -50,6 +52,7 @@ export function CalendarView() {
     toggleChecklistItem,
     openSearch,
     displayName,
+    weeklyClasses,
   } = useScholar();
 
   const today = dateKey(new Date());
@@ -111,13 +114,13 @@ export function CalendarView() {
   const examCount = upcoming.filter((e) => e.type === 'exam').length;
   const activityCount = upcoming.filter((e) => e.type === 'activity').length;
 
-  const handleDeleteEvent = (ev: CalendarEvent) => {
-    if (window.confirm(`Remove "${ev.detail}" from your calendar?`)) deleteCalendarEvent(ev.id);
-  };
+  const [pendingDelete, setPendingDelete] = useState<CalendarEvent | null>(null);
+  const handleDeleteEvent = (ev: CalendarEvent) => setPendingDelete(ev);
+  const weekClasses = classesInWeek(weeklyClasses, new Date());
 
   // Small square tiles for phones; the full cards below show from the sm breakpoint up.
   const compactTiles = [
-    { label: 'Classes this week', value: 0, Icon: GraduationCap, tone: 'text-light-secondary' },
+    { label: 'Classes this week', value: weekClasses, Icon: GraduationCap, tone: 'text-light-secondary' },
     { label: 'Deadlines ahead', value: deadlineCount, Icon: CalendarClock, tone: 'text-light-secondary' },
     { label: 'Exams', value: examCount, Icon: FileWarning, tone: 'text-light-error' },
     { label: 'Activities & labs', value: activityCount, Icon: FlaskConical, tone: 'text-light-tertiary' },
@@ -224,11 +227,11 @@ export function CalendarView() {
               Classes this week
             </span>
             <span className="font-mono text-headline-md text-light-secondary tabular-nums">
-              0
+              {weekClasses}
             </span>
           </div>
           <p className="font-mono text-label-sm text-light-on-surface-variant">
-            {subjects.length} active subjects
+            {subjects.length} subjects in your timetable
           </p>
         </article>
         <article className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-4 flex flex-col justify-between gap-2 h-full">
@@ -601,7 +604,7 @@ export function CalendarView() {
                   required
                   value={activityTitle}
                   onChange={(e) => setActivityTitle(e.target.value)}
-                  placeholder="e.g., MA1102 Problem Set 6"
+                  placeholder="e.g., MA1101 Problem Set 6"
                   className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-secondary focus:outline-none"
                 />
               </label>
@@ -636,6 +639,20 @@ export function CalendarView() {
           </form>
         </div>
       )}
+      <AnimatePresence>
+        {pendingDelete && (
+          <ConfirmDialog
+            title="Remove this event?"
+            message={`"${pendingDelete.detail}" will be removed from your calendar.`}
+            confirmLabel="Remove"
+            onConfirm={() => {
+              deleteCalendarEvent(pendingDelete.id);
+              setPendingDelete(null);
+            }}
+            onCancel={() => setPendingDelete(null)}
+          />
+        )}
+      </AnimatePresence>
     </AppShell>
   );
 }

@@ -20,14 +20,16 @@ interface UploadMaterialModalProps {
 export function UploadMaterialModal({
   open,
   onClose,
-  defaultSubject = 'MA1102',
+  defaultSubject = '',
   heading = 'Upload class material',
   includeMisc = true,
   onUploaded,
 }: UploadMaterialModalProps) {
   const reduceMotion = useReducedMotion();
   const { subjects, uploadResource, shareLink, showToast } = useScholar();
-  const [subject, setSubject] = useState<SubjectCode>(defaultSubject);
+  const [picked, setSubject] = useState<SubjectCode>(defaultSubject);
+  // Fall back to the first course, or to "General" while the timetable is empty.
+  const subject = subjects.some((s) => s.code === picked) ? picked : (subjects[0]?.code ?? 'General');
   const [category, setCategory] = useState<ResourceCategory | 'video' | 'website'>('notes');
   const [url, setUrl] = useState('');
   const isLink = category === 'video' || category === 'website';
@@ -214,9 +216,10 @@ export function UploadMaterialModal({
               onChange={(e) => setSubject(e.target.value as SubjectCode)}
               className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface focus:border-light-secondary focus:outline-none"
             >
+              {subjects.length === 0 && <option value="General">General</option>}
               {subjects.map((sub) => (
                 <option key={sub.code} value={sub.code}>
-                  {sub.code} · {sub.name}
+                  {sub.sidebarLabel}
                 </option>
               ))}
             </select>

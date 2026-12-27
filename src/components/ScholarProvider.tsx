@@ -24,7 +24,6 @@ import {
   INITIAL_RECENT_FILES,
   INITIAL_RESOURCES,
   INITIAL_SCHEDULE,
-  INITIAL_SUBJECTS,
   NoticeCategory,
   NoticeItem,
   RecentFile,
@@ -56,6 +55,7 @@ import { pausePush, syncPush } from '@/lib/push';
 import { LiveAlerts, type LiveAlert } from './LiveAlerts';
 import { DEFAULT_COURSES, DEFAULT_WEEKLY_CLASSES } from '@/lib/default-timetable';
 import {
+  subjectsFrom,
   MAX_CLASSES,
   MAX_COURSES,
   attendanceByCourse,
@@ -84,6 +84,9 @@ interface ScholarContextValue {
 
   // Data
   subjects: Subject[];
+  userId: string | null;
+  /** The shared notes and notices have been fetched for the signed-in student. */
+  sharedLoaded: boolean;
   /** Today's classes: from the weekly timetable when there is one. */
   schedule: ScheduleSession[];
   /** The student's weekly timetable, and their course list (code, name, faculty). */
@@ -223,7 +226,6 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   // Counts starts and ends of shared-library writes, so a load that overlaps one is retried.
   const sharedEditsRef = useRef(0);
-  const [subjects, setSubjects] = useState<Subject[]>(INITIAL_SUBJECTS);
   const [schedule, setSchedule] = useState<ScheduleSession[]>(INITIAL_SCHEDULE);
   const [weeklyClasses, setWeeklyClassesState] = useState<WeeklyClass[]>([]);
   const [courses, setCoursesState] = useState<Course[]>([]);
@@ -251,6 +253,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     useState<RecentFile[]>(INITIAL_RECENT_FILES);
   // Notices posted by any student, shared with everyone; newest first.
   const [sharedNotices, setSharedNotices] = useState<NoticeItem[]>([]);
+  // Whose shared notes and notices have arrived from the server.
+  const [sharedLoadedFor, setSharedLoadedFor] = useState<string | null>(null);
   // This student's own pin / RSVP choices per notice; private, saved with the workspace.
   const [noticeFlags, setNoticeFlags] = useState<Record<string, NoticeFlags>>(
     {}
@@ -365,7 +369,6 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     }
     const reset = () => {
       setProfileName('');
-      setSubjects(INITIAL_SUBJECTS);
       setSchedule(INITIAL_SCHEDULE);
       setWeeklyClassesState([]);
       setCoursesState([]);
@@ -427,8 +430,6 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       // Attendance is counted from the day the student first opens the app with a timetable.
       let startDefaulted = !isRecord(ws);
       if (isRecord(ws)) {
-        if (Array.isArray(ws['subjects']))
-          setSubjects(ws['subjects'] as unknown as Subject[]);
         if (Array.isArray(ws['schedule']))
           setSchedule(ws['schedule'] as unknown as ScheduleSession[]);
         // A timetable the student has never saved starts as the default one.
@@ -539,7 +540,6 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     const workspace = {
-      subjects,
       schedule,
       weeklyClasses,
       courses,
@@ -586,7 +586,6 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     workspaceStatus,
     retryCount,
     userId,
-    subjects,
     schedule,
     weeklyClasses,
     courses,
@@ -668,6 +667,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
             setSharedNotices(noticeRows);
             saveSnapshot('notices', userId, noticeRows);
           }
+          if (resourceRows && noticeRows) setSharedLoadedFor(userId);
         }
       );
     };
@@ -809,6 +809,12 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     [weeklyClasses, courses, attendanceLog, notHeldLog, attendanceStart, now]
   );
 
+  // The subjects shown everywhere are the courses in the weekly timetable, nothing else.
+  const subjects = useMemo(
+    () => subjectsFrom(weeklyClasses, courses, attendanceTracker),
+    [weeklyClasses, courses, attendanceTracker]
+  );
+
   const setWeeklyClasses = useCallback((next: WeeklyClass[]) => {
     setWeeklyClassesState(next.slice(0, MAX_CLASSES));
   }, []);
@@ -840,16 +846,6 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
         prev.map((session) => {
           if (session.id !== sessionId) return session;
           const next = !session.attended;
-          setSubjects((prevSubs) =>
-            prevSubs.map((sub) => {
-              if (sub.code !== session.subjectCode) return sub;
-              const delta = next ? 1 : -1;
-              return {
-                ...sub,
-                attended: Math.max(0, Math.min(sub.total, sub.attended + delta)),
-              };
-            })
-          );
           if (next) {
             showToast(`Attendance recorded for ${session.subjectCode}`);
           } else {
@@ -1482,6 +1478,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       updateSemester,
       workspaceStatus,
       subjects,
+      userId,
+      sharedLoaded: userId !== null && sharedLoadedFor === userId,
       schedule: todaySchedule,
       weeklyClasses,
       courses,
@@ -1535,6 +1533,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       updateSemester,
       workspaceStatus,
       subjects,
+      userId,
+      sharedLoadedFor,
       todaySchedule,
       weeklyClasses,
       courses,

@@ -78,7 +78,7 @@ export function UnifiedSearchModal() {
     }));
 
     const subjectEntries: SearchEntry[] = subjects.map((s) => {
-      const pct = Math.round((s.attended / s.total) * 100);
+      const pct = s.total ? Math.round((s.attended / s.total) * 100) : 0;
       return {
         id: `s-sub-${s.code}`,
         scope: 'subjects',

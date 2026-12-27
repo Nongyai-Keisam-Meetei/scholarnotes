@@ -6,7 +6,6 @@ import { motion } from 'motion/react';
 import {
   Calendar,
   ChevronRight,
-  ClipboardCheck,
   FolderOpen,
   LayoutDashboard,
   LogOut,
@@ -14,8 +13,9 @@ import {
   Search,
   UserRound,
 } from 'lucide-react';
-import { useEffect } from 'react';
+import { useMemo, useEffect } from 'react';
 import { useScholar } from './ScholarProvider';
+import { useUnread } from '@/lib/unread';
 import { SubjectIcon } from './SubjectIcon';
 import { UnifiedSearchModal } from './UnifiedSearchModal';
 
@@ -33,14 +33,12 @@ interface AppShellProps {
   activeNav: ActiveNav;
   children: React.ReactNode;
   showSidebarWidgets?: boolean;
-  onAttendanceClick?: () => void;
 }
 
 export function AppShell({
   activeNav,
   children,
   showSidebarWidgets = true,
-  onAttendanceClick,
 }: AppShellProps) {
   const navigate = useNavigate();
   const {
@@ -55,6 +53,21 @@ export function AppShell({
   } = useScholar();
 
   const pinnedSubjects = subjects.filter((s) => s.pinned);
+
+  const { userId, sharedLoaded, resources, notices } = useScholar();
+  // Other people's items; your own uploads and posts are never "new" to you.
+  const noteIds = useMemo(
+    () => (sharedLoaded ? resources.filter((r) => r.ownerId !== userId).map((r) => r.id) : null),
+    [sharedLoaded, resources, userId]
+  );
+  const noticeIds = useMemo(
+    () => (sharedLoaded ? notices.filter((n) => n.authorId !== userId).map((n) => n.id) : null),
+    [sharedLoaded, notices, userId]
+  );
+  const unread: Partial<Record<ActiveNav, number>> = {
+    'subject-notes': useUnread(userId, 'notes', noteIds, activeNav === 'subject-notes'),
+    'notice-board': useUnread(userId, 'notices', noticeIds, activeNav === 'notice-board'),
+  };
 
   const handleSignOut = async () => {
     await signOut();
@@ -254,43 +267,15 @@ export function AppShell({
               );
             })}
 
-            {onAttendanceClick ? (
-              <button
-                type="button"
-                onClick={onAttendanceClick}
-                className="flex items-center gap-3 px-3 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-100 whitespace-nowrap shrink-0 text-left"
-              >
-                <ClipboardCheck
-                  className="w-[18px] h-[18px] shrink-0"
-                  aria-hidden="true"
-                />
-                <span className="font-label text-label-lg whitespace-nowrap">
-                  Attendance
-                </span>
-              </button>
-            ) : (
-              <Link
-                to="/" hash="analytics-section"
-                className="flex items-center gap-3 px-3 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-100 whitespace-nowrap shrink-0"
-              >
-                <ClipboardCheck
-                  className="w-[18px] h-[18px] shrink-0"
-                  aria-hidden="true"
-                />
-                <span className="font-label text-label-lg whitespace-nowrap">
-                  Attendance
-                </span>
-              </Link>
-            )}
           </nav>
 
           {showSidebarWidgets && (
             <>
-              {/* Pinned Subjects */}
+              {/* Subjects from the weekly timetable */}
               <div className="hidden lg:flex flex-col gap-2 pt-4 border-t border-light-outline-variant">
                 <div className="flex items-center justify-between px-1">
                   <span className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-                    Pinned subjects
+                    Subjects
                   </span>
                   <Link
                     to="/subject-notes"
@@ -377,6 +362,7 @@ export function AppShell({
                 <Link
                   to={tab.href}
                   aria-current={isActive ? 'page' : undefined}
+                  aria-label={unread[tab.key] ? `${tab.label}, ${unread[tab.key]} unread` : undefined}
                   className={`relative flex flex-col items-center gap-1 pt-2 pb-2 min-h-14 transition-colors duration-200 ${
                     isActive
                       ? 'text-light-secondary'
@@ -390,6 +376,14 @@ export function AppShell({
                     transition={{ type: 'spring', stiffness: 420, damping: 26 }}
                   >
                     {tab.icon}
+                    {Boolean(unread[tab.key]) && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-0.5 right-0.5 min-w-4 h-4 px-1 rounded-full bg-light-error text-light-on-error font-mono text-[10px] leading-4 text-center tabular-nums"
+                      >
+                        {unread[tab.key]! > 99 ? '99+' : unread[tab.key]}
+                      </span>
+                    )}
                   </motion.span>
                   <span className="font-label text-label-sm truncate max-w-full px-1">
                     {tab.label}

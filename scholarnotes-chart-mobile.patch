@@ -1,0 +1,46 @@
+diff --git a/src/components/AttendanceChart.tsx b/src/components/AttendanceChart.tsx
+index 9898366..40f916a 100644
+--- a/src/components/AttendanceChart.tsx
++++ b/src/components/AttendanceChart.tsx
+@@ -20,10 +20,10 @@ export function AttendanceChart({ rows }: { rows: AttendanceBar[] }) {
+   const row = rows.find((r) => r.code === picked);
+ 
+   return (
+-    <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-3 sm:p-5 flex flex-col gap-3">
+-      <div className="flex gap-1.5">
++    <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded px-2 py-3 sm:p-5 flex flex-col gap-3">
++      <div className="flex gap-1">
+         {/* Scale */}
+-        <div className="relative w-7 h-40 mt-5 shrink-0 font-mono text-[10px] text-light-on-surface-variant" aria-hidden="true">
++        <div className="relative w-7 sm:w-8 h-40 mt-5 shrink-0 font-mono text-[10px] text-light-on-surface-variant" aria-hidden="true">
+           {[100, MINIMUM, 40, 0].map((tick) => (
+             <span key={tick} className="absolute right-0 translate-y-1/2 leading-none" style={{ bottom: `${tick}%` }}>
+               {tick}%
+@@ -50,11 +50,11 @@ export function AttendanceChart({ rows }: { rows: AttendanceBar[] }) {
+                   onPointerEnter={(e) => e.pointerType === 'mouse' && setPicked(r.code)}
+                   aria-pressed={picked === r.code}
+                   aria-label={`${r.code} ${r.name}: ${r.total ? `${pct}%, ${r.attended} of ${r.total} classes${below ? ', below 80%' : ''}` : 'no classes yet'}`}
+-                  className={`relative flex-1 min-w-[2.4rem] flex flex-col items-center rounded-sm ${picked === r.code ? 'bg-light-surface-container' : ''}`}
++                  className={`relative flex-1 min-w-[1.9rem] sm:min-w-[2.6rem] flex flex-col items-center rounded-sm ${picked === r.code ? 'bg-light-surface-container' : ''}`}
+                 >
+                   <span className="relative block w-full h-40 mt-5">
+                     <span
+-                      className={`absolute bottom-0 left-1/2 -translate-x-1/2 w-3/5 max-w-10 rounded-t ${below ? 'bg-light-error' : 'bg-light-secondary'}`}
++                      className={`absolute bottom-0 left-1/2 -translate-x-1/2 w-2/3 sm:w-3/5 max-w-10 rounded-t ${below ? 'bg-light-error' : 'bg-light-secondary'}`}
+                       style={{ height: `${pct}%` }}
+                     />
+                     <span
+@@ -64,8 +64,11 @@ export function AttendanceChart({ rows }: { rows: AttendanceBar[] }) {
+                       {r.total ? `${pct}%` : '–'}
+                     </span>
+                   </span>
+-                  <span className="mt-1.5 pb-1 font-mono text-[10px] text-light-on-surface-variant whitespace-nowrap">
+-                    {r.code}
++                  {/* Phones stack "CH" over "1101" so every course fits without scrolling. */}
++                  <span className="mt-1.5 pb-1 flex flex-col sm:flex-row items-center font-mono text-[10px] leading-tight text-light-on-surface-variant whitespace-nowrap">
++                    {r.code.split(/(?=\d)(?<=\D)/).map((part) => (
++                      <span key={part}>{part}</span>
++                    ))}
+                   </span>
+                 </button>
+               );
