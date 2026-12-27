@@ -1,6 +1,7 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 
 import { AppSkeleton } from "@/components/AppSkeleton";
+import { DownloadToast } from "@/components/DownloadToast";
 import { useScholar } from "@/components/ScholarProvider";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -21,7 +22,12 @@ export const Route = createFileRoute("/_authenticated")({
 function AuthenticatedLayout() {
   const { workspaceStatus } = useScholar();
 
-  if (workspaceStatus === "ready") return <Outlet />;
+  if (workspaceStatus === "ready") return (
+    <>
+      <Outlet />
+      <DownloadToast />
+    </>
+  );
   if (workspaceStatus === "loading") return <AppSkeleton />;
 
   return (

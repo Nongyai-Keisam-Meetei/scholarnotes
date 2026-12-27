@@ -160,7 +160,7 @@ export function ProfileView() {
           </details>
 
           <WeeklyScheduleEditor />
-
+<div className="flex flex-col gap-3 border-t border-light-outline-variant"></div>
           {/* Theme */}
           <label className="flex items-center justify-between gap-3 cursor-pointer">
             <span className="font-headline text-title-md text-light-on-surface">Dark mode</span>

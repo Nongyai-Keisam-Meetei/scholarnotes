@@ -1,5 +1,6 @@
 import { downloadNote } from './drive.functions';
-import { canOpenInBrowser, mimeFor } from './drive-files';
+import { trackDownload } from './download-progress';
+import { canOpenInBrowser, isPdfFile, mimeFor } from './drive-files';
 import type { SharedImage } from './scholar-data';
 import { buildZip, uniqueZipNames } from './zip';
 
@@ -9,7 +10,8 @@ type SharedFile = { driveFileId?: string | undefined; fileName: string };
 export async function fetchSharedFileBlob(
   item: SharedFile,
   type: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  onProgress?: (fraction: number) => void
 ): Promise<Blob> {
   if (!item.driveFileId) throw new Error('This note has no file attached.');
   const parts: ArrayBuffer[] = [];
@@ -24,6 +26,7 @@ export async function fetchSharedFileBlob(
     if (!total || part.byteLength === 0) throw new Error('Download was incomplete.');
     parts.push(part);
     received += part.byteLength;
+    onProgress?.(received / total);
   }
   return new Blob(parts, { type });
 }
@@ -46,13 +49,28 @@ export async function openInDrive(item: SharedFile): Promise<void> {
  */
 export async function getSharedFile(item: SharedFile, mode: 'open' | 'download'): Promise<void> {
   if (!item.driveFileId) throw new Error('This note has no file attached.');
+  // PDFs are shared by link, so Drive sends them to the browser itself. That is quicker than
+  // fetching them through our server, and the browser shows the progress.
+  if (mode === 'download' && isPdfFile(item.fileName)) {
+    const a = document.createElement('a');
+    a.href = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(item.driveFileId)}`;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    return;
+  }
   const inline = mode === 'open' && canOpenInBrowser(item.fileName);
   // Opened before the await, otherwise popup blockers stop it.
   const tab = inline ? window.open('', '_blank') : null;
+  const tracker = inline ? null : trackDownload(item.fileName);
   try {
     const blob = await fetchSharedFileBlob(
       item,
-      inline ? mimeFor(item.fileName)! : 'application/octet-stream'
+      inline ? mimeFor(item.fileName)! : 'application/octet-stream',
+      undefined,
+      tracker?.update
     );
     const url = URL.createObjectURL(blob);
     if (tab) {
@@ -66,7 +84,9 @@ export async function getSharedFile(item: SharedFile, mode: 'open' | 'download')
       a.remove();
     }
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    tracker?.done();
   } catch (error) {
+    tracker?.done();
     tab?.close();
     throw error;
   }
@@ -107,12 +127,21 @@ export async function downloadSharedZip(
   if (images.length === 0) throw new Error('This note has no images attached.');
   const names = uniqueZipNames(images.map((image) => image.fileName));
   const entries: { name: string; data: Uint8Array }[] = [];
-  for (const [index, image] of images.entries()) {
-    onProgress?.(index, images.length);
-    const blob = await fetchSharedFileBlob(image, 'application/octet-stream');
-    entries.push({ name: names[index]!, data: new Uint8Array(await blob.arrayBuffer()) });
-  }
-  onProgress?.(images.length, images.length);
   const base = item.title.replace(/[^\p{L}\p{N} ._-]+/gu, '').trim() || 'images';
-  saveBlob(buildZip(entries), `${base}.zip`);
+  const tracker = trackDownload(`${base}.zip`);
+  try {
+    for (const [index, image] of images.entries()) {
+      onProgress?.(index, images.length);
+      const blob = await fetchSharedFileBlob(image, 'application/octet-stream', undefined, (part) =>
+        tracker.update((index + part) / images.length)
+      );
+      entries.push({ name: names[index]!, data: new Uint8Array(await blob.arrayBuffer()) });
+    }
+    onProgress?.(images.length, images.length);
+    saveBlob(buildZip(entries), `${base}.zip`);
+    tracker.done();
+  } catch (error) {
+    tracker.done();
+    throw error;
+  }
 }

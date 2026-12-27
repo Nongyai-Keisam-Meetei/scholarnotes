@@ -222,10 +222,10 @@ export function WeeklyScheduleEditor() {
       {/* Courses: lets the dashboard show a course's name and teacher next to its code */}
       <div className="flex flex-col gap-2 pt-2">
         <div className="flex flex-col gap-0.5">
-          <span className="font-label text-label-md text-light-on-surface">Courses (optional)</span>
-          <span className="font-body text-body-sm text-light-on-surface-variant">
+          <span className="font-label text-label-md text-light-on-surface mb-4">Courses</span>
+          {/* <span className="font-body text-body-sm text-light-on-surface-variant">
             List each course&apos;s name and faculty, and the dashboard shows them beside its code.
-          </span>
+          </span> */}
         </div>
         {courses.length > 0 && (
           <div className="border border-light-outline-variant rounded overflow-x-auto">

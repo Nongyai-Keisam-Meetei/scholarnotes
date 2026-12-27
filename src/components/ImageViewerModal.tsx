@@ -126,7 +126,6 @@ export function ImageViewerModal({ item, onClose }: ImageViewerModalProps) {
   const handleZip = async () => {
     if (!item || zipping) return;
     setZipping(true);
-    showToast(`Preparing ${count} images as a zip...`);
     try {
       await downloadSharedZip(item);
     } catch (error) {

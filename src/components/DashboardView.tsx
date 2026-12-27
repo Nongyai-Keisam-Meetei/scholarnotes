@@ -127,13 +127,12 @@ export function DashboardView() {
     const item = resolveRecent(file, resources);
     if (item) recordRecentFile(item);
     if (item && isImageSet(item)) {
-      showToast(`Preparing ${item.images?.length ?? 0} images as a zip...`);
       downloadSharedZip(item).catch((error) => {
         console.error(error);
         showToast("Couldn't build the zip. Some images may have been deleted.");
       });
     } else if (item?.driveFileId) {
-      showToast(`Downloading ${item.fileName}...`);
+      if (isPdfFile(item.fileName)) showToast(`Downloading ${item.fileName}...`);
       getSharedFile(item, 'download').catch((error) => {
         console.error(error);
         showToast("Couldn't get that file. It may have been deleted.");

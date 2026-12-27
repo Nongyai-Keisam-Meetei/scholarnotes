@@ -193,9 +193,9 @@ export function SubjectNotesView() {
   };
 
   const handleFile = (item: ResourceItem, mode: 'open' | 'download') => {
-    showToast(
-      mode === 'open' ? `Opening ${item.fileName}...` : `Downloading ${item.fileName}...`
-    );
+    if (mode === 'open') showToast(`Opening ${item.fileName}...`);
+    // PDFs come straight from Drive, so the browser shows their progress.
+    else if (isPdfFile(item.fileName)) showToast(`Downloading ${item.fileName}...`);
     getSharedFile(item, mode).catch((error) => {
       console.error(error);
       showToast("Couldn't get that file. It may have been deleted.");
@@ -221,8 +221,6 @@ export function SubjectNotesView() {
   };
 
   const handleZip = (item: ResourceItem) => {
-    const total = item.images?.length ?? 0;
-    showToast(`Preparing ${total} images as a zip...`);
     downloadSharedZip(item).catch((error) => {
       console.error(error);
       showToast("Couldn't build the zip. Some images may have been deleted.");
