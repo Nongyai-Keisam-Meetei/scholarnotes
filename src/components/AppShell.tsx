@@ -153,7 +153,7 @@ export function AppShell({
       </header>
 
       {/* Persistent Side Navigation (desktop) */}
-      <aside className="hidden lg:flex w-60 shrink-0 min-h-screen bg-light-surface-container-low border-r border-light-outline-variant flex-col justify-between p-5 gap-6">
+      <aside className="hidden lg:flex lg:sticky lg:top-0 lg:self-start w-60 shrink-0 h-screen overflow-y-auto bg-light-surface-container-low border-r border-light-outline-variant flex-col p-5 gap-6">
         <div className="flex flex-col gap-6">
           {/* Brand Mark */}
           <Link to="/" className="flex items-center gap-3 group">
@@ -167,6 +167,66 @@ export function AppShell({
               </div>
             </div>
           </Link>
+
+          {/* Profile, at the top so it is in view without scrolling */}
+          <div className="pb-4 border-b border-light-outline-variant flex flex-col gap-3">
+            {activeNav === 'profile' ? (
+              <Link
+                to="/profile"
+                aria-current="page"
+                className="flex items-center justify-between gap-2 p-2 rounded bg-light-secondary-container text-light-on-secondary-container"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                  aria-hidden="true"
+                  className="w-9 h-9 text-label-md font-label rounded-full flex items-center justify-center bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant shrink-0"
+                >
+                  {initials}
+                </span>
+                  <div className="min-w-0">
+                    <div className="font-title text-title-md truncate">
+                      {displayName}
+                    </div>
+                    <div className="font-mono text-label-sm text-light-on-surface-variant truncate">
+                      Profile &amp; Auth
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+              </Link>
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <Link
+                  to="/profile"
+                  className="flex items-center gap-3 min-w-0 hover:opacity-80 transition-opacity"
+                >
+                  <span
+                  aria-hidden="true"
+                  className="w-9 h-9 text-label-md font-label rounded-full flex items-center justify-center bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant shrink-0"
+                >
+                  {initials}
+                </span>
+                  <div className="min-w-0">
+                    <div className="font-title text-title-md text-light-on-surface truncate">
+                      {displayName}
+                    </div>
+                    <div className="font-mono text-label-sm text-light-on-surface-variant truncate">
+                      {userEmail}
+                    </div>
+                  </div>
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  aria-label="Sign out"
+                  title="Sign out"
+                  className="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container transition-colors duration-100 shrink-0"
+                >
+                  <LogOut className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
 
           {/* Primary Navigation */}
           <nav
@@ -282,65 +342,6 @@ export function AppShell({
           )}
         </div>
 
-        {/* Profile Block at Side Nav */}
-        <div className="pt-4 border-t border-light-outline-variant flex flex-col gap-3">
-          {activeNav === 'profile' ? (
-            <Link
-              to="/profile"
-              aria-current="page"
-              className="flex items-center justify-between gap-2 p-2 rounded bg-light-secondary-container text-light-on-secondary-container"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <span
-                aria-hidden="true"
-                className="w-9 h-9 text-label-md font-label rounded-full flex items-center justify-center bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant shrink-0"
-              >
-                {initials}
-              </span>
-                <div className="min-w-0">
-                  <div className="font-title text-title-md truncate">
-                    {displayName}
-                  </div>
-                  <div className="font-mono text-label-sm text-light-on-surface-variant truncate">
-                    Profile &amp; Auth
-                  </div>
-                </div>
-              </div>
-              <ChevronRight className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
-            </Link>
-          ) : (
-            <div className="flex items-center justify-between gap-2">
-              <Link
-                to="/profile"
-                className="flex items-center gap-3 min-w-0 hover:opacity-80 transition-opacity"
-              >
-                <span
-                aria-hidden="true"
-                className="w-9 h-9 text-label-md font-label rounded-full flex items-center justify-center bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant shrink-0"
-              >
-                {initials}
-              </span>
-                <div className="min-w-0">
-                  <div className="font-title text-title-md text-light-on-surface truncate">
-                    {displayName}
-                  </div>
-                  <div className="font-mono text-label-sm text-light-on-surface-variant truncate">
-                    {userEmail}
-                  </div>
-                </div>
-              </Link>
-              <button
-                type="button"
-                onClick={handleSignOut}
-                aria-label="Sign out"
-                title="Sign out"
-                className="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container transition-colors duration-100 shrink-0"
-              >
-                <LogOut className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-          )}
-        </div>
       </aside>
 
       {/* Main Content Area with subtle route transition */}

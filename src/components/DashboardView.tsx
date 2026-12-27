@@ -10,15 +10,14 @@ import {
 } from 'lucide-react';
 import { AppShell } from './AppShell';
 import { AttendanceButton } from './AttendanceButton';
+import { AttendanceChart } from './AttendanceChart';
 import { ImageViewerModal } from './ImageViewerModal';
 import { useScholar } from './ScholarProvider';
-import { SubjectIcon } from './SubjectIcon';
 import { LazyUploadModal } from './LazyUploadModal';
 import {
   RecentFile,
   ResourceItem,
   SubjectCode,
-  SubjectIconName,
   triggerFileDownload,
 } from '@/lib/scholar-data';
 import { normalizeCode } from '@/lib/weekly-schedule';
@@ -31,10 +30,8 @@ interface TrackerRow {
   name: string;
   attended: number;
   total: number;
-  icon: SubjectIconName | null;
   /** The subject-notes page for this row, when there is one. */
   link: SubjectCode | null;
-  tone: 'pale-sky' | 'icy-blue';
   bar: string;
 }
 
@@ -77,9 +74,7 @@ export function DashboardView() {
         name: course.name,
         attended: course.attended,
         total: course.total,
-        icon: null,
         link: subjects.find((s) => normalizeCode(s.code) === course.code)?.code ?? null,
-        tone: index % 2 === 0 ? 'pale-sky' : 'icy-blue',
         bar: TRACKER_BARS[index % TRACKER_BARS.length]!,
       }))
     : subjects.map((sub) => ({
@@ -87,9 +82,7 @@ export function DashboardView() {
         name: sub.name,
         attended: sub.attended,
         total: sub.total,
-        icon: sub.icon,
         link: sub.code,
-        tone: sub.tone === 'icy-blue' ? 'icy-blue' : 'pale-sky',
         bar:
           sub.barColor === 'accent'
             ? 'bg-accent'
@@ -367,7 +360,7 @@ export function DashboardView() {
         </section>
       </div>
 
-      {/* Compact Class-Wise Attendance Cards */}
+      {/* Class-wise attendance chart */}
       <section aria-label="Class-wise attendance" className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <h2 className="font-headline text-title-md text-light-on-surface">
@@ -377,67 +370,7 @@ export function DashboardView() {
             {trackerRows.length} courses · 80% min
           </span>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
-          {trackerRows.map((row) => {
-            const pct = row.total ? Math.round((row.attended / row.total) * 100) : 0;
-            const below = row.total > 0 && pct < 80;
-            const chipClass = below
-              ? 'bg-light-error-container text-light-on-error-container'
-              : row.tone === 'icy-blue'
-                ? 'bg-icy-blue text-light-on-tertiary-container'
-                : 'bg-pale-sky text-light-on-secondary-container';
-            const barClass = below ? 'bg-light-error' : row.bar;
-            const cardClass =
-              'bg-light-surface-container-lowest border border-light-outline-variant rounded p-3 flex flex-col justify-between gap-2 h-full transition-colors duration-100';
-            const body = (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`inline-flex items-center gap-1 font-mono text-label-sm px-1.5 py-0.5 rounded-sm ${chipClass}`}
-                  >
-                    {row.icon && <SubjectIcon name={row.icon} className="w-3.5 h-3.5" />}
-                    {row.code}
-                  </span>
-                  <span
-                    className={`font-mono text-title-md tabular-nums ${
-                      below ? 'text-light-error' : 'text-light-secondary'
-                    }`}
-                  >
-                    {pct}%
-                  </span>
-                </div>
-                <h3 className="font-title text-label-md text-light-on-surface truncate">
-                  {row.name}
-                </h3>
-                <div className="flex items-center gap-2">
-                  <div className="flex-1 h-1 rounded-sm bg-light-surface-container overflow-hidden">
-                    <div
-                      className={`h-full rounded-sm transition-all duration-200 ${barClass}`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                  <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums shrink-0">
-                    {row.attended}/{row.total}
-                  </span>
-                </div>
-              </>
-            );
-            return row.link ? (
-              <Link
-                key={row.code}
-                to="/subject-notes"
-                search={{ subject: row.link }}
-                className={`${cardClass} hover:border-light-secondary`}
-              >
-                {body}
-              </Link>
-            ) : (
-              <div key={row.code} className={cardClass}>
-                {body}
-              </div>
-            );
-          })}
-        </div>
+        {trackerRows.length > 0 && <AttendanceChart rows={trackerRows} />}
       </section>
 
       {/* Bottom: Full-Width Attendance Breakdown */}

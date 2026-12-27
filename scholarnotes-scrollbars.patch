@@ -1,0 +1,50 @@
+diff --git a/src/styles.css b/src/styles.css
+index 2456beb..bd6e059 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -358,3 +358,45 @@ a,
+ img {
+   -webkit-user-drag: none;
+ }
++
++/* Desktop only (a mouse is in use): thin, quiet scrollbars. Phones keep their own. */
++@media (hover: hover) and (pointer: fine) {
++  ::-webkit-scrollbar {
++    width: 8px;
++    height: 8px;
++  }
++
++  ::-webkit-scrollbar-track,
++  ::-webkit-scrollbar-corner {
++    background: transparent;
++  }
++
++  /* The transparent border leaves a slim 4px bar that is still easy to grab. */
++  ::-webkit-scrollbar-thumb {
++    background: var(--color-light-outline-variant);
++    background-clip: padding-box;
++    border: 2px solid transparent;
++    border-radius: 999px;
++  }
++
++  ::-webkit-scrollbar-thumb:hover {
++    background: var(--color-light-outline);
++    background-clip: padding-box;
++  }
++
++  /* Panels using the scrollbar-thin class look the same as everything else. */
++  @supports selector(::-webkit-scrollbar) {
++    .scrollbar-thin {
++      scrollbar-width: auto;
++      scrollbar-color: auto;
++    }
++  }
++
++  /* Firefox. Chrome would drop the styles above if it saw these. */
++  @supports not selector(::-webkit-scrollbar) {
++    * {
++      scrollbar-width: thin;
++      scrollbar-color: var(--color-light-outline-variant) transparent;
++    }
++  }
++}
