@@ -114,9 +114,17 @@ export function NoticeBoardView() {
           <p className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
             Academic Bulletins{semester ? ` · Semester ${semester}` : ''}
           </p>
-          <h1 className="font-headline text-headline-lg text-light-on-surface">
-            Notice Board
-          </h1>
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="font-headline text-headline-lg text-light-on-surface">Notice Board</h1>
+          <button
+            type="button"
+            onClick={openNewNotice}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-secondary text-light-on-secondary hover:opacity-90 transition-opacity duration-100 whitespace-nowrap shrink-0"
+          >
+            <BellPlus className="w-[18px] h-[18px]" aria-hidden="true" />
+            <span className="font-label text-label-lg">Post notice</span>
+          </button>
+          </div>
         </div>
 
         {/* Unified Search Bar (Ctrl + K) */}
@@ -139,23 +147,6 @@ export function NoticeBoardView() {
             Ctrl + K
           </kbd>
         </button>
-
-        <div className="flex items-center gap-3 shrink-0">
-          <Link
-            to="/calendar"
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low transition-colors duration-100 whitespace-nowrap shrink-0"
-          >
-            <span className="font-label text-label-lg">Open calendar</span>
-          </Link>
-          <button
-            type="button"
-            onClick={openNewNotice}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-secondary text-light-on-secondary hover:opacity-90 transition-opacity duration-100 whitespace-nowrap shrink-0"
-          >
-            <BellPlus className="w-[18px] h-[18px]" aria-hidden="true" />
-            <span className="font-label text-label-lg">Post notice</span>
-          </button>
-        </div>
       </header>
 
       {/* Filter Tabs */}

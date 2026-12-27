@@ -1,7 +1,6 @@
 import { ACADEMIC_PREFIX } from '@/lib/academic-calendar';
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { Link } from '@tanstack/react-router';
 import {
   CalendarClock,
   CalendarPlus,
@@ -137,6 +136,14 @@ export function CalendarView() {
     setModalOpen(false);
   };
 
+  // Which summary tile is showing its name; it hides again on its own.
+  const [tip, setTip] = useState<string | null>(null);
+  useEffect(() => {
+    if (!tip) return;
+    const id = setTimeout(() => setTip(null), 2000);
+    return () => clearTimeout(id);
+  }, [tip]);
+
   return (
     <AppShell activeNav="calendar">
       {/* Page Header & Unified Search */}
@@ -145,9 +152,20 @@ export function CalendarView() {
           <p className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
             {displayName} · Personal Schedule &amp; Deadlines
           </p>
-          <h1 className="font-headline text-headline-lg text-light-on-surface">
-            Calendar &amp; Summary
-          </h1>
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="font-headline text-headline-lg text-light-on-surface">Calendar</h1>
+          <button
+            type="button"
+            onClick={() => {
+              setActivityDate(selectedDay);
+              setModalOpen(true);
+            }}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-secondary text-light-on-secondary hover:opacity-90 transition-opacity duration-100 whitespace-nowrap shrink-0"
+          >
+            <CalendarPlus className="w-[18px] h-[18px]" aria-hidden="true" />
+            <span className="font-label text-label-lg">Add activity</span>
+          </button>
+          </div>
         </div>
 
         {/* Unified Search Bar (Ctrl + K) */}
@@ -170,41 +188,31 @@ export function CalendarView() {
             Ctrl + K
           </kbd>
         </button>
-
-        <div className="flex items-center gap-3 shrink-0">
-          <Link
-            to="/notice-board"
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low transition-colors duration-100 whitespace-nowrap shrink-0"
-          >
-            <span className="font-label text-label-lg">View notices</span>
-          </Link>
-          <button
-            type="button"
-            onClick={() => {
-              setActivityDate(selectedDay);
-              setModalOpen(true);
-            }}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-secondary text-light-on-secondary hover:opacity-90 transition-opacity duration-100 whitespace-nowrap shrink-0"
-          >
-            <CalendarPlus className="w-[18px] h-[18px]" aria-hidden="true" />
-            <span className="font-label text-label-lg">Add activity</span>
-          </button>
-        </div>
       </header>
 
       {/* Per-User Summary Strip: small squares on phones */}
       <section aria-label="User calendar summary" className="flex gap-3 sm:hidden">
-        {compactTiles.map(({ label, value, Icon, tone }) => (
-          <div
+        {compactTiles.map(({ label, value, Icon, tone }, i) => (
+          <button
             key={label}
-            role="group"
-            title={label}
+            type="button"
+            onClick={() => setTip((open) => (open === label ? null : label))}
             aria-label={`${label}: ${value}`}
-            className="w-16 h-16 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest flex flex-col items-center justify-center gap-1"
+            className="relative flex-1 h-16 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest flex flex-col items-center justify-center gap-1"
           >
             <Icon className={`w-5 h-5 ${tone}`} aria-hidden="true" />
             <span className={`font-mono text-title-md leading-none tabular-nums ${tone}`}>{value}</span>
-          </div>
+            {tip === label && (
+              <span
+                role="tooltip"
+                className={`absolute top-full mt-1.5 z-20 whitespace-nowrap rounded-md bg-light-inverse-surface px-2.5 py-1 font-label text-label-md text-light-inverse-on-surface shadow-lg ${
+                  i === 0 ? 'left-0' : i === compactTiles.length - 1 ? 'right-0' : 'left-1/2 -translate-x-1/2'
+                }`}
+              >
+                {label}
+              </span>
+            )}
+          </button>
         ))}
       </section>
 
@@ -272,10 +280,10 @@ export function CalendarView() {
         {/* Left: Monthly Calendar */}
         <section
           aria-label="Monthly calendar"
-          className="lg:col-span-8 bg-light-surface-container-lowest border border-light-outline-variant rounded p-6 flex flex-col gap-5"
+          className="lg:col-span-8 bg-light-surface-container-lowest border border-light-outline-variant rounded p-3 sm:p-6 flex flex-col gap-5"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center flex-wrap gap-2 sm:gap-3">
               <h2 className="font-headline text-headline-md text-light-on-surface">
                 {new Date(view.year, view.month, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
               </h2>
@@ -313,26 +321,26 @@ export function CalendarView() {
           </div>
 
           {/* 7-Day Grid */}
-          <div className="border-t border-l border-light-outline-variant rounded-sm overflow-x-auto">
-            <div className="min-w-[540px]">
+          <div className="border-t border-l border-light-outline-variant rounded-sm">
+            <div>
               <div className="grid grid-cols-7 bg-light-surface-container-low border-b border-light-outline-variant">
                 {WEEKDAYS.map((day) => (
                   <div
                     key={day}
-                    className="p-2 text-center font-mono text-label-sm text-light-on-surface-variant border-r border-light-outline-variant"
+                    className="py-2 text-center font-mono text-label-sm text-light-on-surface-variant border-r border-light-outline-variant"
                   >
                     {day}
                   </div>
                 ))}
               </div>
 
-              <div className="grid grid-cols-7">
+              <div className="grid grid-cols-7 auto-rows-fr">
                 {monthGrid(view.year, view.month).map(({ key, day, inMonth }) => {
                   if (!inMonth)
                     return (
                       <div
                         key={key}
-                        className="min-h-20 p-2 border-r border-b border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant font-mono text-label-sm tabular-nums"
+                        className="min-w-0 min-h-12 sm:min-h-20 p-1 sm:p-2 border-r border-b border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant font-mono text-label-sm tabular-nums"
                       >
                         {day}
                       </div>
@@ -349,7 +357,7 @@ export function CalendarView() {
                         setSelectedDay(key);
                         setDayPopupOpen(true);
                       }}
-                      className={`min-h-20 p-2 border-r border-b border-light-outline-variant text-left flex flex-col gap-1 transition-colors duration-100 ${
+                      className={`min-w-0 min-h-12 sm:min-h-20 p-1 sm:p-2 border-r border-b border-light-outline-variant text-left flex flex-col gap-1 transition-colors duration-100 ${
                         isToday
                           ? 'bg-pale-sky'
                           : isSelected
@@ -366,25 +374,27 @@ export function CalendarView() {
                               : 'text-light-on-surface'
                         }`}
                       >
-                        {isToday ? `${day} · Today` : day}
+                        {day}
+                        {isToday && <span className="hidden sm:inline"> · Today</span>}
                       </span>
                       {dayEvents.slice(0, 2).map((ev) => {
                         const chipClass =
                           ev.type === 'holiday'
                             ? ev.optional
-                              ? 'border border-light-outline-variant text-light-on-surface-variant'
-                              : 'bg-success text-white'
+                              ? 'border border-light-outline-variant sm:text-light-on-surface-variant'
+                              : 'bg-success sm:text-white'
                             : ev.type === 'session'
-                            ? 'bg-light-secondary text-light-on-secondary'
+                            ? 'bg-light-secondary sm:text-light-on-secondary'
                             : ev.type === 'exam'
-                              ? 'bg-light-error-container text-light-on-error-container'
+                              ? 'bg-light-error-container sm:text-light-on-error-container'
                               : ev.type === 'activity'
-                                ? 'bg-icy-blue text-light-on-tertiary-container'
-                                : 'bg-pale-sky text-light-on-secondary-container';
+                                ? 'bg-icy-blue sm:text-light-on-tertiary-container'
+                                : 'bg-pale-sky sm:text-light-on-secondary-container';
                         return (
                           <span
                             key={ev.id}
-                            className={`font-mono text-label-sm px-1.5 py-0.5 rounded-sm truncate w-full ${chipClass}`}
+                            title={ev.chipLabel}
+                            className={`h-1.5 w-full rounded-full overflow-hidden text-transparent sm:h-auto sm:rounded-sm sm:px-1.5 sm:py-0.5 sm:truncate sm:font-mono sm:text-label-sm ${chipClass}`}
                           >
                             {ev.chipLabel}
                           </span>
