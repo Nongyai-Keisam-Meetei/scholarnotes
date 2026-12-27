@@ -4,7 +4,7 @@ import { z } from "zod";
 import { SubjectNotesView } from "@/components/SubjectNotesView";
 
 export const Route = createFileRoute("/_authenticated/subject-notes")({
-  validateSearch: z.object({ subject: z.string().optional() }),
+  validateSearch: z.object({ subject: z.string().optional(), item: z.string().optional() }),
   head: () => ({
     meta: [
       { title: "Subject Notes & PDFs — Scholar Notes" },

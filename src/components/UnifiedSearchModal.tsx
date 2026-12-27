@@ -21,6 +21,8 @@ interface SearchEntry {
   badgeClass: string;
   to: '/subject-notes' | '/notice-board' | '/calendar';
   subject?: string;
+  /** The exact note or notice to show on that page. */
+  item?: string;
   icon: React.ReactNode;
 }
 
@@ -69,6 +71,7 @@ export function UnifiedSearchModal() {
             : 'bg-pale-sky text-light-on-secondary-container',
       to: '/subject-notes',
       subject: r.subject,
+      item: r.id,
       icon: (
         <FileText className="w-[18px] h-[18px] text-light-secondary shrink-0" aria-hidden="true" />
       ),
@@ -105,6 +108,7 @@ export function UnifiedSearchModal() {
           ? 'bg-light-error-container text-light-on-error-container'
           : 'bg-pale-sky text-light-on-secondary-container',
       to: '/notice-board',
+      item: n.id,
       icon: (
         <Megaphone
           className={`w-[18px] h-[18px] shrink-0 ${
@@ -247,7 +251,10 @@ export function UnifiedSearchModal() {
               <Link
                 key={item.id}
                 to={item.to}
-                search={item.subject ? { subject: item.subject } : {}}
+                search={{
+                  ...(item.subject ? { subject: item.subject } : {}),
+                  ...(item.item ? { item: item.item } : {}),
+                }}
                 onClick={closeSearch}
                 className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-light-surface-container-low transition-colors"
               >

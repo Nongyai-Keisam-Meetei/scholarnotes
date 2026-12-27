@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import { useSearch } from '@tanstack/react-router';
@@ -14,6 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { AppShell } from './AppShell';
+import { useOpenItem } from '@/lib/use-open-item';
 import { useScholar } from './ScholarProvider';
 import { SubjectIcon } from './SubjectIcon';
 import {
@@ -100,6 +101,18 @@ export function SubjectNotesView() {
     const id = setTimeout(() => setFreshId(null), 2400);
     return () => clearTimeout(id);
   }, [freshId]);
+
+  const showFromSearch = useCallback((item: ResourceItem) => {
+    // Clear anything that could be hiding it.
+    setActiveSubject(item.subject);
+    setActiveCategory('all');
+    setDateFilter('any');
+    setFileTypeFilter('all');
+    setQuery('');
+    setSelectedId(item.id);
+    setFreshId(item.id);
+  }, []);
+  useOpenItem(search.item, resources, showFromSearch);
 
   const selectItem = (id: string) => {
     setSelectedId(id);
@@ -472,6 +485,7 @@ export function SubjectNotesView() {
                 return (
                   <motion.article
                     key={item.id}
+                    data-item-id={item.id}
                     data-fresh={item.id === freshId ? 'true' : undefined}
                     initial={
                       item.id === freshId ? { opacity: 0, y: -16, scale: 0.97 } : false

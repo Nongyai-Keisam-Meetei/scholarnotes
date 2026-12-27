@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
-import { Link } from '@tanstack/react-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearch } from '@tanstack/react-router';
 import { BellPlus, Check, Pencil, Search, Trash2, X } from 'lucide-react';
 import { AppShell } from './AppShell';
+import { useOpenItem } from '@/lib/use-open-item';
 import { useScholar } from './ScholarProvider';
 import {
   NoticeCategory,
@@ -40,6 +41,20 @@ export function NoticeBoardView() {
   const [newTitle, setNewTitle] = useState('');
   const [newBody, setNewBody] = useState('');
   const [newDate, setNewDate] = useState('');
+
+  const { item: openId } = useSearch({ from: '/_authenticated/notice-board' });
+  // The notice opened from search stays outlined for a moment.
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!highlightId) return;
+    const id = setTimeout(() => setHighlightId(null), 2400);
+    return () => clearTimeout(id);
+  }, [highlightId]);
+  const showFromSearch = useCallback((notice: { id: string }) => {
+    setFilter('all');
+    setHighlightId(notice.id);
+  }, []);
+  useOpenItem(openId, notices, showFromSearch);
 
   const visibleNotices = useMemo(() => {
     if (filter === 'all') return notices;
@@ -204,7 +219,12 @@ export function NoticeBoardView() {
             return (
               <article
                 key={notice.id}
-                className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-6 flex flex-col gap-4"
+                data-item-id={notice.id}
+                className={`bg-light-surface-container-lowest border rounded p-6 flex flex-col gap-4 ${
+                  highlightId === notice.id
+                    ? 'border-light-secondary ring-2 ring-light-secondary/50'
+                    : 'border-light-outline-variant'
+                }`}
               >
                 <header className="flex items-start justify-between gap-4">
                   <div className="flex flex-col gap-1 min-w-0">

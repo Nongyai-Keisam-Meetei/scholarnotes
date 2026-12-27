@@ -1,8 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 
 import { NoticeBoardView } from "@/components/NoticeBoardView";
 
 export const Route = createFileRoute("/_authenticated/notice-board")({
+  validateSearch: z.object({ item: z.string().optional() }),
   head: () => ({
     meta: [
       { title: "Notice Board — Scholar Notes" },
