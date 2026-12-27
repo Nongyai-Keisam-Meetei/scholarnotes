@@ -279,26 +279,28 @@ export function CalendarView() {
           aria-label="Monthly calendar"
           className="lg:col-span-8 bg-light-surface-container-lowest border border-light-outline-variant rounded p-3 sm:p-6 flex flex-col gap-5"
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center flex-wrap gap-2 sm:gap-3">
-              <h2 className="font-headline text-headline-md text-light-on-surface">
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="min-w-0 truncate font-headline text-title-lg sm:text-headline-md text-light-on-surface">
                 {new Date(view.year, view.month, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
               </h2>
-              {[
-                { label: '‹', aria: 'Previous month', onClick: () => shiftMonth(-1) },
-                { label: 'Today', aria: 'Go to today', onClick: () => showDay(today) },
-                { label: '›', aria: 'Next month', onClick: () => shiftMonth(1) },
-              ].map((b) => (
-                <button
-                  key={b.aria}
-                  type="button"
-                  aria-label={b.aria}
-                  onClick={b.onClick}
-                  className="min-w-8 h-8 px-2 rounded border border-light-outline-variant font-label text-label-md text-light-on-surface hover:bg-light-surface-container-low transition-colors"
-                >
-                  {b.label}
-                </button>
-              ))}
+              <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+                {[
+                  { label: '‹', aria: 'Previous month', onClick: () => shiftMonth(-1) },
+                  { label: 'Today', aria: 'Go to today', onClick: () => showDay(today) },
+                  { label: '›', aria: 'Next month', onClick: () => shiftMonth(1) },
+                ].map((b) => (
+                  <button
+                    key={b.aria}
+                    type="button"
+                    aria-label={b.aria}
+                    onClick={b.onClick}
+                    className="min-w-8 h-8 px-2 rounded border border-light-outline-variant font-label text-label-md text-light-on-surface hover:bg-light-surface-container-low transition-colors"
+                  >
+                    {b.label}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="flex items-center gap-3 flex-wrap">
               <span className="inline-flex items-center gap-1.5 font-mono text-label-sm text-light-on-surface-variant">

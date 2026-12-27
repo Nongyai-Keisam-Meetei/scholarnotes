@@ -6,6 +6,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { AppShell } from './AppShell';
 import { PushSetting } from './PushSetting';
 import { useScholar } from './ScholarProvider';
+import { Switch } from './ui/switch';
 import { WeeklyScheduleEditor } from './WeeklyScheduleEditor';
 import { SEMESTERS } from '@/lib/semester';
 
@@ -163,11 +164,9 @@ export function ProfileView() {
           {/* Theme */}
           <label className="flex items-center justify-between gap-3 cursor-pointer">
             <span className="font-headline text-title-md text-light-on-surface">Dark mode</span>
-            <input
-              type="checkbox"
+            <Switch
               checked={preferences.theme === 'dark'}
-              onChange={(e) => updatePreferences({ theme: e.target.checked ? 'dark' : 'light' })}
-              className="w-5 h-5"
+              onCheckedChange={(on) => updatePreferences({ theme: on ? 'dark' : 'light' })}
             />
           </label>
 
@@ -186,13 +185,11 @@ export function ProfileView() {
                   Warn when any class drops below 80% attendance.
                 </div>
               </div>
-              <input
-                type="checkbox"
+              <Switch
                 checked={preferences.attendanceAlerts}
-                onChange={(e) =>
-                  updatePreferences({ attendanceAlerts: e.target.checked })
+                onCheckedChange={(on) =>
+                  updatePreferences({ attendanceAlerts: on })
                 }
-                className="rounded-sm border-light-outline text-light-primary focus:ring-0"
               />
             </label>
             <label className="flex items-center justify-between gap-4 p-3 rounded border border-light-outline-variant bg-light-surface cursor-pointer hover:bg-light-surface-container-low transition-colors">
@@ -205,13 +202,11 @@ export function ProfileView() {
                   subjects.
                 </div>
               </div>
-              <input
-                type="checkbox"
+              <Switch
                 checked={preferences.uploadNotifications}
-                onChange={(e) =>
-                  updatePreferences({ uploadNotifications: e.target.checked })
+                onCheckedChange={(on) =>
+                  updatePreferences({ uploadNotifications: on })
                 }
-                className="rounded-sm border-light-outline text-light-primary focus:ring-0"
               />
             </label>
           </div>

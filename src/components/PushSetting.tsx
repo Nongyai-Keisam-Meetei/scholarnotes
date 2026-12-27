@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { disablePush, enablePush, pushState, type PushState } from '@/lib/push';
 import { useScholar } from './ScholarProvider';
+import { Switch } from './ui/switch';
 
 const HINTS: Record<PushState, string> = {
   unconfigured: 'Not set up yet: VITE_VAPID_PUBLIC_KEY is missing.',
@@ -48,12 +49,10 @@ export function PushSetting() {
           {state ? HINTS[state] : 'Checking…'}
         </div>
       </div>
-      <input
-        type="checkbox"
+      <Switch
         checked={state === 'on'}
         disabled={busy || (state !== 'on' && state !== 'off')}
-        onChange={(e) => void toggle(e.target.checked)}
-        className="rounded-sm border-light-outline text-light-primary focus:ring-0"
+        onCheckedChange={(on) => void toggle(on)}
       />
     </label>
   );
