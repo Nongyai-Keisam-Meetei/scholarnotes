@@ -1,5 +1,5 @@
 import { isTeachingDay } from './academic-calendar';
-import { dateKey, parseKey } from './dates';
+import { dateKey, formatTimeRange, parseKey } from './dates';
 import type { Course, ScheduleSession, WeeklyClass } from './scholar-data';
 
 export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -111,7 +111,7 @@ export function sessionsForDate(
       return {
         id,
         time: c.start,
-        timeRange: `${c.start} – ${c.end}`,
+        timeRange: formatTimeRange(c.start, c.end),
         subjectCode: c.title,
         title: unique(matched.map((m) => m.name)).join(' / ') || c.title,
         location: c.location,

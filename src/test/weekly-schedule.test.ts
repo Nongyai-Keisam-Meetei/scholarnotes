@@ -52,7 +52,7 @@ describe('weekly schedule', () => {
       { code: 'MA1101', name: 'Engineering Mathematics-I', faculty: 'Prof. Barchand' },
     ];
     const sessions = sessionsForDate(classes, courses, new Date(2026, 11, 21), { '2026-12-21|early': true });
-    expect(sessions.map((s) => s.timeRange)).toEqual(['09:00 – 10:00', '14:00 – 15:00']);
+    expect(sessions.map((s) => s.timeRange)).toEqual(['9:00 AM – 10:00 AM', '2:00 PM – 3:00 PM']);
     expect(sessions[0]).toMatchObject({
       id: '2026-12-21|early',
       subjectCode: 'CH1101',

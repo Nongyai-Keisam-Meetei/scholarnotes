@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateKey, eventDate, monthGrid } from '@/lib/dates';
+import { dateKey, eventDate, monthGrid, formatTime, formatTimeRange } from '@/lib/dates';
 
 describe('calendar dates', () => {
   it('uses the local date', () => {
@@ -16,5 +16,12 @@ describe('calendar dates', () => {
   it('reads events saved by the old version', () => {
     expect(eventDate({ day: 9 })).toBe('2026-12-09');
     expect(eventDate({ date: '2027-01-09' })).toBe('2027-01-09');
+  });
+});
+
+describe('12-hour times', () => {
+  it('handles midnight, noon and afternoons', () => {
+    expect(formatTimeRange('00:05', '12:00')).toBe('12:05 AM – 12:00 PM');
+    expect(formatTime('17:30')).toBe('5:30 PM');
   });
 });

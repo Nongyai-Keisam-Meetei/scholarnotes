@@ -245,7 +245,7 @@ export function DashboardView() {
                 className="py-3 first:pt-0 last:pb-0 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3"
               >
                 <div className="flex flex-col gap-0.5 min-w-0">
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
                     <span
                       className={`font-mono text-label-sm px-1.5 py-0.5 rounded-sm shrink-0 ${
                         session.attended
@@ -255,7 +255,7 @@ export function DashboardView() {
                     >
                       {session.subjectCode}
                     </span>
-                    <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums truncate">
+                    <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums whitespace-nowrap">
                       {session.timeRange}
                     </span>
                   </div>

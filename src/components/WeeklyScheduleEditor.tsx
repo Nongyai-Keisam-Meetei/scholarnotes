@@ -17,6 +17,7 @@ import {
   normalizeCode,
   timeSlots,
 } from '@/lib/weekly-schedule';
+import { formatTimeRange } from '@/lib/dates';
 
 const iconButton =
   'inline-flex items-center justify-center w-6 h-6 rounded-sm text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors';
@@ -52,7 +53,7 @@ export function WeeklyScheduleEditor() {
         c.end === fields.end &&
         c.title.toLowerCase() === fields.title.toLowerCase()
     );
-    if (duplicate) return `${fields.title} at ${fields.start} – ${fields.end} is already on ${DAY_NAMES[day]}.`;
+    if (duplicate) return `${fields.title} at ${formatTimeRange(fields.start, fields.end)} is already on ${DAY_NAMES[day]}.`;
 
     if (editing) {
       setWeeklyClasses(weeklyClasses.map((c) => (c.id === editing.id ? { ...c, ...fields } : c)));
@@ -153,7 +154,7 @@ export function WeeklyScheduleEditor() {
                           <div className="flex flex-col min-w-0">
                             <span className="font-title text-title-md text-light-on-surface">{c.title}</span>
                             <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums">
-                              {c.start} – {c.end}
+                              {formatTimeRange(c.start, c.end)}
                             </span>
                             {c.location && (
                               <span className="font-body text-body-sm text-light-on-surface-variant">{c.location}</span>
@@ -281,7 +282,7 @@ export function WeeklyScheduleEditor() {
           title={pending.kind === 'class' ? 'Delete this class?' : 'Delete this course?'}
           message={
             pending.kind === 'class'
-              ? `${pending.item.title}, ${DAY_NAMES[pending.item.day]} ${pending.item.start} – ${pending.item.end}, will be removed from your week.`
+              ? `${pending.item.title}, ${DAY_NAMES[pending.item.day]} ${formatTimeRange(pending.item.start, pending.item.end)}, will be removed from your week.`
               : `${pending.item.code} will be removed from your course list.`
           }
           confirmLabel="Delete"

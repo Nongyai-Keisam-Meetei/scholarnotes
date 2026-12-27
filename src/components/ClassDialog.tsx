@@ -11,6 +11,7 @@ import {
   timeSlots,
   type TimeSlot,
 } from '@/lib/weekly-schedule';
+import { formatTimeRange } from '@/lib/dates';
 
 const fieldClass =
   'w-full min-w-0 rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-secondary focus:outline-none';
@@ -41,7 +42,7 @@ interface ClassDialogProps {
 }
 
 const slotValue = (slot: TimeSlot) => `${slot.start}|${slot.end}`;
-const slotLabel = (slot: TimeSlot) => `${slot.start} – ${slot.end}`;
+const slotLabel = (slot: TimeSlot) => formatTimeRange(slot.start, slot.end);
 
 /** The card that opens from a day's Add class button: choose a subject and a time, then add it. */
 export function ClassDialog({ day, editing, courses, classes, commonSlots, onSave, onClose }: ClassDialogProps) {

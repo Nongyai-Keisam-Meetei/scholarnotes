@@ -1,0 +1,263 @@
+diff --git a/src/components/DashboardView.tsx b/src/components/DashboardView.tsx
+index 197839f..5133ad7 100644
+--- a/src/components/DashboardView.tsx
++++ b/src/components/DashboardView.tsx
+@@ -127,13 +127,12 @@ export function DashboardView() {
+     const item = resolveRecent(file, resources);
+     if (item) recordRecentFile(item);
+     if (item && isImageSet(item)) {
+-      showToast(`Preparing ${item.images?.length ?? 0} images as a zip...`);
+       downloadSharedZip(item).catch((error) => {
+         console.error(error);
+         showToast("Couldn't build the zip. Some images may have been deleted.");
+       });
+     } else if (item?.driveFileId) {
+-      showToast(`Downloading ${item.fileName}...`);
++      if (isPdfFile(item.fileName)) showToast(`Downloading ${item.fileName}...`);
+       getSharedFile(item, 'download').catch((error) => {
+         console.error(error);
+         showToast("Couldn't get that file. It may have been deleted.");
+diff --git a/src/components/DownloadToast.tsx b/src/components/DownloadToast.tsx
+new file mode 100644
+index 0000000..5358e12
+--- /dev/null
++++ b/src/components/DownloadToast.tsx
+@@ -0,0 +1,29 @@
++import { useDownloads } from '@/lib/download-progress';
++
++/** Small progress cards at the top of the screen while files are downloading. */
++export function DownloadToast() {
++  const downloads = useDownloads();
++  return (
++    <div
++      role="status"
++      className="pointer-events-none fixed inset-x-0 top-[calc(0.5rem+env(safe-area-inset-top))] z-[70] flex flex-col items-center gap-2 px-4"
++    >
++      {downloads.map(({ id, name, fraction }) => (
++        <div
++          key={id}
++          className="w-full max-w-xs rounded-lg bg-light-inverse-surface px-3 py-2 text-light-inverse-on-surface shadow-lg"
++        >
++          <div className="flex justify-between gap-3 font-label text-label-md">
++            <span className="truncate">{name}</span>
++            <span className="tabular-nums">{Math.round(fraction * 100)}%</span>
++          </div>
++          <progress
++            value={fraction}
++            aria-label={`Downloading ${name}`}
++            className="mt-1.5 block h-1 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-white/20 [&::-webkit-progress-value]:bg-white [&::-moz-progress-bar]:bg-white"
++          />
++        </div>
++      ))}
++    </div>
++  );
++}
+diff --git a/src/components/ImageViewerModal.tsx b/src/components/ImageViewerModal.tsx
+index 6b15e7c..35396d0 100644
+--- a/src/components/ImageViewerModal.tsx
++++ b/src/components/ImageViewerModal.tsx
+@@ -126,7 +126,6 @@ export function ImageViewerModal({ item, onClose }: ImageViewerModalProps) {
+   const handleZip = async () => {
+     if (!item || zipping) return;
+     setZipping(true);
+-    showToast(`Preparing ${count} images as a zip...`);
+     try {
+       await downloadSharedZip(item);
+     } catch (error) {
+diff --git a/src/components/SubjectNotesView.tsx b/src/components/SubjectNotesView.tsx
+index ab767d8..64e8fd3 100644
+--- a/src/components/SubjectNotesView.tsx
++++ b/src/components/SubjectNotesView.tsx
+@@ -193,9 +193,9 @@ export function SubjectNotesView() {
+   };
+ 
+   const handleFile = (item: ResourceItem, mode: 'open' | 'download') => {
+-    showToast(
+-      mode === 'open' ? `Opening ${item.fileName}...` : `Downloading ${item.fileName}...`
+-    );
++    if (mode === 'open') showToast(`Opening ${item.fileName}...`);
++    // PDFs come straight from Drive, so the browser shows their progress.
++    else if (isPdfFile(item.fileName)) showToast(`Downloading ${item.fileName}...`);
+     getSharedFile(item, mode).catch((error) => {
+       console.error(error);
+       showToast("Couldn't get that file. It may have been deleted.");
+@@ -221,8 +221,6 @@ export function SubjectNotesView() {
+   };
+ 
+   const handleZip = (item: ResourceItem) => {
+-    const total = item.images?.length ?? 0;
+-    showToast(`Preparing ${total} images as a zip...`);
+     downloadSharedZip(item).catch((error) => {
+       console.error(error);
+       showToast("Couldn't build the zip. Some images may have been deleted.");
+diff --git a/src/lib/download-progress.ts b/src/lib/download-progress.ts
+new file mode 100644
+index 0000000..27f0d7e
+--- /dev/null
++++ b/src/lib/download-progress.ts
+@@ -0,0 +1,40 @@
++import { useSyncExternalStore } from 'react';
++
++export interface Download {
++  id: number;
++  name: string;
++  /** 0 to 1. */
++  fraction: number;
++}
++
++let downloads: Download[] = [];
++let nextId = 0;
++const listeners = new Set<() => void>();
++const empty: Download[] = [];
++
++function publish(next: Download[]) {
++  downloads = next;
++  listeners.forEach((listener) => listener());
++}
++
++/** Lists a download in the toast until `done` is called. */
++export function trackDownload(name: string) {
++  const id = ++nextId;
++  publish([...downloads, { id, name, fraction: 0 }]);
++  return {
++    update: (fraction: number) =>
++      publish(downloads.map((d) => (d.id === id ? { ...d, fraction: Math.min(1, fraction) } : d))),
++    done: () => publish(downloads.filter((d) => d.id !== id)),
++  };
++}
++
++export function useDownloads(): Download[] {
++  return useSyncExternalStore(
++    (listener) => {
++      listeners.add(listener);
++      return () => listeners.delete(listener);
++    },
++    () => downloads,
++    () => empty
++  );
++}
+diff --git a/src/lib/drive-client.ts b/src/lib/drive-client.ts
+index bb2d1d8..fa16c5b 100644
+--- a/src/lib/drive-client.ts
++++ b/src/lib/drive-client.ts
+@@ -1,5 +1,6 @@
+ import { downloadNote } from './drive.functions';
+-import { canOpenInBrowser, mimeFor } from './drive-files';
++import { trackDownload } from './download-progress';
++import { canOpenInBrowser, isPdfFile, mimeFor } from './drive-files';
+ import type { SharedImage } from './scholar-data';
+ import { buildZip, uniqueZipNames } from './zip';
+ 
+@@ -9,7 +10,8 @@ type SharedFile = { driveFileId?: string | undefined; fileName: string };
+ export async function fetchSharedFileBlob(
+   item: SharedFile,
+   type: string,
+-  signal?: AbortSignal
++  signal?: AbortSignal,
++  onProgress?: (fraction: number) => void
+ ): Promise<Blob> {
+   if (!item.driveFileId) throw new Error('This note has no file attached.');
+   const parts: ArrayBuffer[] = [];
+@@ -24,6 +26,7 @@ export async function fetchSharedFileBlob(
+     if (!total || part.byteLength === 0) throw new Error('Download was incomplete.');
+     parts.push(part);
+     received += part.byteLength;
++    onProgress?.(received / total);
+   }
+   return new Blob(parts, { type });
+ }
+@@ -46,13 +49,28 @@ export async function openInDrive(item: SharedFile): Promise<void> {
+  */
+ export async function getSharedFile(item: SharedFile, mode: 'open' | 'download'): Promise<void> {
+   if (!item.driveFileId) throw new Error('This note has no file attached.');
++  // PDFs are shared by link, so Drive sends them to the browser itself. That is quicker than
++  // fetching them through our server, and the browser shows the progress.
++  if (mode === 'download' && isPdfFile(item.fileName)) {
++    const a = document.createElement('a');
++    a.href = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(item.driveFileId)}`;
++    a.target = '_blank';
++    a.rel = 'noopener noreferrer';
++    document.body.appendChild(a);
++    a.click();
++    a.remove();
++    return;
++  }
+   const inline = mode === 'open' && canOpenInBrowser(item.fileName);
+   // Opened before the await, otherwise popup blockers stop it.
+   const tab = inline ? window.open('', '_blank') : null;
++  const tracker = inline ? null : trackDownload(item.fileName);
+   try {
+     const blob = await fetchSharedFileBlob(
+       item,
+-      inline ? mimeFor(item.fileName)! : 'application/octet-stream'
++      inline ? mimeFor(item.fileName)! : 'application/octet-stream',
++      undefined,
++      tracker?.update
+     );
+     const url = URL.createObjectURL(blob);
+     if (tab) {
+@@ -66,7 +84,9 @@ export async function getSharedFile(item: SharedFile, mode: 'open' | 'download')
+       a.remove();
+     }
+     setTimeout(() => URL.revokeObjectURL(url), 60_000);
++    tracker?.done();
+   } catch (error) {
++    tracker?.done();
+     tab?.close();
+     throw error;
+   }
+@@ -107,12 +127,21 @@ export async function downloadSharedZip(
+   if (images.length === 0) throw new Error('This note has no images attached.');
+   const names = uniqueZipNames(images.map((image) => image.fileName));
+   const entries: { name: string; data: Uint8Array }[] = [];
+-  for (const [index, image] of images.entries()) {
+-    onProgress?.(index, images.length);
+-    const blob = await fetchSharedFileBlob(image, 'application/octet-stream');
+-    entries.push({ name: names[index]!, data: new Uint8Array(await blob.arrayBuffer()) });
+-  }
+-  onProgress?.(images.length, images.length);
+   const base = item.title.replace(/[^\p{L}\p{N} ._-]+/gu, '').trim() || 'images';
+-  saveBlob(buildZip(entries), `${base}.zip`);
++  const tracker = trackDownload(`${base}.zip`);
++  try {
++    for (const [index, image] of images.entries()) {
++      onProgress?.(index, images.length);
++      const blob = await fetchSharedFileBlob(image, 'application/octet-stream', undefined, (part) =>
++        tracker.update((index + part) / images.length)
++      );
++      entries.push({ name: names[index]!, data: new Uint8Array(await blob.arrayBuffer()) });
++    }
++    onProgress?.(images.length, images.length);
++    saveBlob(buildZip(entries), `${base}.zip`);
++    tracker.done();
++  } catch (error) {
++    tracker.done();
++    throw error;
++  }
+ }
+diff --git a/src/routes/_authenticated/route.tsx b/src/routes/_authenticated/route.tsx
+index fea43d8..9ae5b61 100644
+--- a/src/routes/_authenticated/route.tsx
++++ b/src/routes/_authenticated/route.tsx
+@@ -1,6 +1,7 @@
+ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+ 
+ import { AppSkeleton } from "@/components/AppSkeleton";
++import { DownloadToast } from "@/components/DownloadToast";
+ import { useScholar } from "@/components/ScholarProvider";
+ import { supabase } from "@/integrations/supabase/client";
+ 
+@@ -21,7 +22,12 @@ export const Route = createFileRoute("/_authenticated")({
+ function AuthenticatedLayout() {
+   const { workspaceStatus } = useScholar();
+ 
+-  if (workspaceStatus === "ready") return <Outlet />;
++  if (workspaceStatus === "ready") return (
++    <>
++      <Outlet />
++      <DownloadToast />
++    </>
++  );
+   if (workspaceStatus === "loading") return <AppSkeleton />;
+ 
+   return (

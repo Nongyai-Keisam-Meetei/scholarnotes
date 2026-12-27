@@ -339,7 +339,7 @@ export function CalendarView() {
                     return (
                       <div
                         key={key}
-                        className="min-w-0 min-h-12 sm:min-h-20 p-1 sm:p-2 border-r border-b border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant font-mono text-label-sm tabular-nums"
+                        className="min-w-0 min-h-12 sm:min-h-20 p-1 sm:p-2 border-r border-b border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant font-display text-title-md font-bold tabular-nums"
                       >
                         {day}
                       </div>
@@ -365,16 +365,16 @@ export function CalendarView() {
                       }`}
                     >
                       <span
-                        className={`font-mono text-label-sm tabular-nums ${
+                        className={`font-display text-title-md font-bold tabular-nums ${
                           isToday
-                            ? 'text-light-secondary font-bold'
+                            ? 'text-light-secondary'
                             : isSelected
-                              ? 'text-light-secondary font-semibold'
+                              ? 'text-light-secondary'
                               : 'text-light-on-surface'
                         }`}
                       >
                         {day}
-                        {isToday && <span className="hidden sm:inline"> · Today</span>}
+                        {isToday && <span className="hidden sm:inline font-mono text-label-sm"> · Today</span>}
                       </span>
                       <span className="flex w-full items-center gap-1 sm:flex-col sm:items-stretch">
                       {dayEvents.slice(0, 2).map((ev) => {

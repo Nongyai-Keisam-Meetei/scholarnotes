@@ -7,6 +7,16 @@ export function dateKey(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/** A saved 24-hour "HH:MM" as people read it: "13:00" gives "1:00 PM". */
+export function formatTime(time: string): string {
+  const [hour = 0, minute = 0] = time.split(':').map(Number);
+  return `${hour % 12 || 12}:${pad(minute)} ${hour < 12 ? 'AM' : 'PM'}`;
+}
+
+export function formatTimeRange(start: string, end: string): string {
+  return `${formatTime(start)} – ${formatTime(end)}`;
+}
+
 export function parseKey(key: string): Date {
   const [y = 1970, m = 1, d = 1] = key.split('-').map(Number);
   return new Date(y, m - 1, d);
