@@ -1,6 +1,6 @@
 import { downloadNote } from './drive.functions';
 import { trackDownload } from './download-progress';
-import { canOpenInBrowser, isPdfFile, mimeFor } from './drive-files';
+import { DOWNLOAD_CHUNK_BYTES, canOpenInBrowser, isPdfFile, mimeFor } from './drive-files';
 import type { SharedImage } from './scholar-data';
 import { buildZip, uniqueZipNames } from './zip';
 
@@ -14,20 +14,32 @@ export async function fetchSharedFileBlob(
   onProgress?: (fraction: number) => void
 ): Promise<Blob> {
   if (!item.driveFileId) throw new Error('This note has no file attached.');
+  const fileId = item.driveFileId;
   const parts: ArrayBuffer[] = [];
   let received = 0;
-  let total = 1;
-  while (received < total) {
+  let total = 0;
+  const fetchPart = async (index: number) => {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-    const res: unknown = await downloadNote({ data: { fileId: item.driveFileId, start: received } });
+    const start = index * DOWNLOAD_CHUNK_BYTES;
+    const res: unknown = await downloadNote({ data: { fileId, start } });
     if (!(res instanceof Response) || !res.ok) throw new Error("Couldn't fetch that file.");
     total = Number(res.headers.get('x-file-size'));
     const part = await res.arrayBuffer();
-    if (!total || part.byteLength === 0) throw new Error('Download was incomplete.');
-    parts.push(part);
+    if (!total || part.byteLength !== Math.min(DOWNLOAD_CHUNK_BYTES, total - start)) {
+      throw new Error('Download was incomplete.');
+    }
+    parts[index] = part;
     received += part.byteLength;
     onProgress?.(received / total);
-  }
+  };
+  // The first piece tells us the size; the rest are then fetched a few at a time.
+  await fetchPart(0);
+  const count = Math.ceil(total / DOWNLOAD_CHUNK_BYTES);
+  let next = 1;
+  const worker = async () => {
+    while (next < count) await fetchPart(next++);
+  };
+  await Promise.all([worker(), worker(), worker()]);
   return new Blob(parts, { type });
 }
 

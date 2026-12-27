@@ -13,7 +13,7 @@ import { AttendanceButton } from './AttendanceButton';
 import { ImageViewerModal } from './ImageViewerModal';
 import { useScholar } from './ScholarProvider';
 import { SubjectIcon } from './SubjectIcon';
-import { UploadMaterialModal } from './UploadMaterialModal';
+import { LazyUploadModal } from './LazyUploadModal';
 import {
   RecentFile,
   ResourceItem,
@@ -502,7 +502,7 @@ export function DashboardView() {
       </section>
 
       {/* Upload Modal */}
-      <UploadMaterialModal
+      <LazyUploadModal
         open={uploadOpen}
         onClose={() => setUploadOpen(false)}
         heading="Upload class material"

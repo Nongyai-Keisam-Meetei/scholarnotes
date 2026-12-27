@@ -28,7 +28,7 @@ import { FileTypeLogo } from './FileTypeLogo';
 import { ImagePreview, firstImageOf } from './ImagePreview';
 import { ImageViewerModal } from './ImageViewerModal';
 import { RenameNoteModal } from './RenameNoteModal';
-import { UploadMaterialModal } from './UploadMaterialModal';
+import { LazyUploadModal } from './LazyUploadModal';
 import { ResourceItem, SubjectCode, triggerFileDownload } from '@/lib/scholar-data';
 import {
   DATE_FILTER_OPTIONS,
@@ -785,7 +785,7 @@ export function SubjectNotesView() {
       <ImageViewerModal item={viewingImage} onClose={() => setViewingImage(null)} />
 
       {/* Upload File Modal */}
-      <UploadMaterialModal
+      <LazyUploadModal
         open={uploadOpen}
         onClose={() => setUploadOpen(false)}
         defaultSubject={activeSubject === 'all' ? 'MA1102' : activeSubject}
