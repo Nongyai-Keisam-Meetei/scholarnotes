@@ -1,4 +1,5 @@
 import { INSTITUTE_EVENTS } from '@/lib/academic-calendar';
+import { clearSavedImages } from '@/lib/image-cache';
 import { parseSemester } from '@/lib/semester';
 import { applyTheme, parseTheme } from '@/lib/theme';
 import React, {
@@ -725,6 +726,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       new Promise((resolve) => setTimeout(resolve, 3000)),
     ]);
     await supabase.auth.signOut();
+    // The next person on this device shouldn't inherit this student's saved images.
+    await clearSavedImages();
   }, [queryClient]);
 
   // Today's classes come from the weekly timetable once the student has added one.

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import { fetchSharedFileBlob, imagesOf } from '@/lib/drive-client';
 import { isImageFile, mimeFor } from '@/lib/drive-files';
+import { hasSavedImage, loadImage } from '@/lib/image-cache';
 import type { ResourceItem, SharedImage } from '@/lib/scholar-data';
 
 // Images already fetched, newest last, so going back to a card is instant.
@@ -51,12 +52,14 @@ export function ImagePreview({ item, onOpen }: ImagePreviewProps) {
     setSrc(null);
     setStatus('loading');
     const controller = new AbortController();
-    // Wait a moment so clicking quickly through the cards doesn't download every image.
-    const timer = setTimeout(() => {
-      fetchSharedFileBlob(
-        { driveFileId: fileId, fileName },
-        mimeFor(fileName) ?? 'image/png',
-        controller.signal
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = () =>
+      loadImage(fileId, mimeFor(fileName) ?? 'image/png', () =>
+        fetchSharedFileBlob(
+          { driveFileId: fileId, fileName },
+          mimeFor(fileName) ?? 'image/png',
+          controller.signal
+        )
       )
         .then((blob) => {
           if (controller.signal.aborted) return;
@@ -70,7 +73,12 @@ export function ImagePreview({ item, onOpen }: ImagePreviewProps) {
           console.error(error);
           setStatus('error');
         });
-    }, 250);
+    // Saved images show at once. Otherwise wait a moment, so clicking quickly through the
+    // cards doesn't download every image.
+    void hasSavedImage(fileId).then((saved) => {
+      if (controller.signal.aborted) return;
+      timer = setTimeout(load, saved ? 0 : 250);
+    });
     return () => {
       clearTimeout(timer);
       controller.abort();

@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import { downloadSharedZip, fetchSharedFileBlob, imagesOf } from '@/lib/drive-client';
 import { mimeFor } from '@/lib/drive-files';
+import { loadImage } from '@/lib/image-cache';
 import type { ResourceItem } from '@/lib/scholar-data';
 import { useScholar } from './ScholarProvider';
 
@@ -67,9 +68,9 @@ export function ImageViewerModal({ item, onClose }: ImageViewerModalProps) {
     const load = async (position: number, fileId: string, fileName: string) => {
       const cached = cache.get(position);
       if (cached) return cached;
-      const blob = await fetchSharedFileBlob(
-        { driveFileId: fileId, fileName },
-        mimeFor(fileName) ?? 'image/png'
+      const type = mimeFor(fileName) ?? 'image/png';
+      const blob = await loadImage(fileId, type, () =>
+        fetchSharedFileBlob({ driveFileId: fileId, fileName }, type)
       );
       const url = URL.createObjectURL(blob);
       // The viewer may have moved on to another note while this was downloading.
