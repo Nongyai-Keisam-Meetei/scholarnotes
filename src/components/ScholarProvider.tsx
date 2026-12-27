@@ -1,6 +1,8 @@
 import { INSTITUTE_EVENTS } from '@/lib/academic-calendar';
 import { clearSavedImages } from '@/lib/image-cache';
 import { isYouTubeUrl, safeUrl } from '@/lib/links';
+import { clearSnapshots, isOffline, readSnapshot, saveSnapshot, storedUser } from '@/lib/offline';
+import { shrinkImage } from '@/lib/shrink-image';
 import { parseSemester } from '@/lib/semester';
 import { applyTheme, parseTheme } from '@/lib/theme';
 import React, {
@@ -128,6 +130,8 @@ interface ScholarContextValue {
     onProgress?: (progress: UploadProgress) => void;
   }) => Promise<string | null>;
   shareLink: (input: { url: string; subject: SubjectCode; title: string }) => Promise<string | null>;
+  isAdmin: boolean;
+  reportContent: (kind: 'note' | 'notice', id: string) => Promise<void>;
   setWeeklyClasses: (classes: WeeklyClass[]) => void;
   setCourses: (courses: Course[]) => void;
   /** Changes the title of a note the student uploaded. Returns false if it couldn't be saved. */
@@ -210,7 +214,12 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   // Bumped on every load, so saves queued from older state are dropped.
   const generationRef = useRef(0);
   const [reloadCount, setReloadCount] = useState(0);
+  // Bumped when the connection returns, to send changes made while offline.
+  const [retryCount, setRetryCount] = useState(0);
+  const profileNameRef = useRef('');
   const [semester, setSemester] = useState<number | null>(null);
+  // Only decides which buttons show; the database checks admin rights itself.
+  const [isAdmin, setIsAdmin] = useState(false);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   // Counts starts and ends of shared-library writes, so a load that overlaps one is retried.
   const sharedEditsRef = useRef(0);
@@ -318,7 +327,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   // The app's single auth listener: tracks the signed-in student.
   useEffect(() => {
     let active = true;
-    const apply = (next: User | null) => {
+    const apply = (session: User | null) => {
+      const next = session ?? (isOffline() ? storedUser() : null);
       setUser((prev) => (prev?.id === next?.id ? prev : next));
       setSemester(parseSemester(next?.user_metadata?.['semester']));
       setAuthReady(true);
@@ -362,9 +372,9 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       setAttendanceLog({});
       setNotHeldLog({});
       setAttendanceStartState(dateKey(new Date()));
-      if (!refreshing) setSharedResources([]);
+      if (!refreshing) setSharedResources(readSnapshot<ResourceItem[]>('notes', userId) ?? []);
       setRecentFiles(INITIAL_RECENT_FILES);
-      if (!refreshing) setSharedNotices([]);
+      if (!refreshing) setSharedNotices(readSnapshot<NoticeItem[]>('notices', userId) ?? []);
       setNoticeFlags({});
       setCalendarEvents(INITIAL_CALENDAR_EVENTS);
       setChecklist(INITIAL_CHECKLIST);
@@ -376,13 +386,20 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     }
     let cancelled = false;
     void (async () => {
-      const { data, error } = await supabase
+      const result = await supabase
         .from('profiles')
         .select('display_name, preferences, workspace, updated_at')
         .eq('id', userId)
         .maybeSingle();
       if (cancelled) return;
-      if (error || !data) {
+      // Without a connection, fall back to the copy saved on this device.
+      const data =
+        result.data ??
+        (result.error && !refreshing
+          ? readSnapshot<NonNullable<typeof result.data>>('profile', userId)
+          : null);
+      if (result.data) saveSnapshot('profile', userId, result.data);
+      if (!data) {
         // Never mark as loaded here: saving now would overwrite the stored workspace.
         if (!refreshing) setWorkspaceStatus('error');
         return;
@@ -391,6 +408,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       versionRef.current = data.updated_at;
       reset();
       setProfileName(data.display_name);
+      profileNameRef.current = data.display_name;
       const prefs = data.preferences;
       if (isRecord(prefs)) {
         setPreferences({
@@ -458,6 +476,16 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     };
   }, [userId, reloadCount]);
 
+  useEffect(() => {
+    const onOnline = () => {
+      setRetryCount((n) => n + 1);
+      // Once the retried save has gone through, fetch what was missed.
+      setTimeout(() => void saveQueueRef.current.then(() => setReloadCount((n) => n + 1)), 100);
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, []);
+
   // Coming back to the tab: pick up changes made on another device.
   useEffect(() => {
     if (!userId) return;
@@ -479,6 +507,18 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [userId]);
+
+  useEffect(() => {
+    setIsAdmin(false);
+    if (!userId) return;
+    let cancelled = false;
+    void supabase.rpc('is_admin').then(({ data }) => {
+      if (!cancelled) setIsAdmin(data === true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [userId]);
 
   useEffect(() => {
@@ -513,6 +553,14 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     } as unknown as Json;
     const prefs = preferences as unknown as NonNullable<Json>;
     const generation = generationRef.current;
+    const snapshot = (updatedAt: string) =>
+      saveSnapshot('profile', userId, {
+        display_name: profileNameRef.current,
+        preferences: prefs,
+        workspace,
+        updated_at: updatedAt,
+      });
+    snapshot(versionRef.current);
     saveQueueRef.current = saveQueueRef.current.then(async () => {
       if (generation !== generationRef.current) return;
       // Only writes if nobody else has saved since we loaded.
@@ -524,7 +572,10 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
         .select('updated_at')
         .maybeSingle();
       if (error) showToast('Could not save your changes. Check your connection.');
-      else if (data) versionRef.current = data.updated_at;
+      else if (data) {
+        versionRef.current = data.updated_at;
+        snapshot(data.updated_at);
+      }
       else {
         generationRef.current += 1;
         setReloadCount((n) => n + 1);
@@ -533,6 +584,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     });
   }, [
     workspaceStatus,
+    retryCount,
     userId,
     subjects,
     schedule,
@@ -608,8 +660,14 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
             refresh();
             return;
           }
-          if (resourceRows) setSharedResources(resourceRows);
-          if (noticeRows) setSharedNotices(noticeRows);
+          if (resourceRows) {
+            setSharedResources(resourceRows);
+            saveSnapshot('notes', userId, resourceRows);
+          }
+          if (noticeRows) {
+            setSharedNotices(noticeRows);
+            saveSnapshot('notices', userId, noticeRows);
+          }
         }
       );
     };
@@ -622,7 +680,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [userId, loadSharedResources, loadSharedNotices]);
+  }, [userId, reloadCount, loadSharedResources, loadSharedNotices]);
 
   // Live updates: a classmate's new, edited or deleted notice or note shows up here straight
   // away, and a new one pops an alert. This needs the realtime SQL (see supabase/setup.sql);
@@ -730,6 +788,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     await supabase.auth.signOut();
     // The next person on this device shouldn't inherit this student's saved images.
     await clearSavedImages();
+    clearSnapshots();
   }, [queryClient]);
 
   // Today's classes come from the weekly timetable once the student has added one.
@@ -937,7 +996,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
         });
       try {
         report(0);
-        for (const file of files) {
+        for (const original of files) {
+          const file = await shrinkImage(original);
           const session = await startUpload({ data: { name: file.name, size: file.size } });
           if (!session.url) {
             showToast(session.error ?? 'Upload failed.');
@@ -1029,7 +1089,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   const deleteResource = useCallback(
     (id: string) => {
       const target = sharedResources.find((item) => item.id === id);
-      if (!target || !canDeleteResource(target, userId)) {
+      if (!target || !(isAdmin || canDeleteResource(target, userId))) {
         showToast('Only the student who uploaded this can delete it.');
         return;
       }
@@ -1047,7 +1107,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
           showToast(error);
         });
     },
-    [sharedResources, userId, showToast]
+    [sharedResources, userId, isAdmin, showToast]
   );
 
   const renameResource = useCallback(
@@ -1087,6 +1147,16 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   const canDelete = useCallback(
     (item: ResourceItem) => canDeleteResource(item, userId),
     [userId]
+  );
+
+  const reportContent = useCallback(
+    async (kind: 'note' | 'notice', id: string) => {
+      const { error } = await supabase.from('content_reports').insert({ kind, target_id: id });
+      // 23505: this student already reported it.
+      if (!error || error.code === '23505') showToast('Reported. An admin will take a look.');
+      else showToast("Couldn't send the report. Please try again.");
+    },
+    [showToast]
   );
 
   const addNotice = useCallback(
@@ -1220,7 +1290,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   const deleteNotice = useCallback(
     async (id: string) => {
       const target = sharedNotices.find((n) => n.id === id);
-      if (!target || !userId || target.authorId !== userId) {
+      if (!target || !userId || (!isAdmin && target.authorId !== userId)) {
         showToast('Only the student who posted this can delete it.');
         return false;
       }
@@ -1248,7 +1318,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
         sharedEditsRef.current += 1;
       }
     },
-    [sharedNotices, userId, showToast]
+    [sharedNotices, userId, isAdmin, showToast]
   );
 
   const deleteCalendarEvent = useCallback(
@@ -1428,6 +1498,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       addResource,
       uploadResource,
       shareLink,
+      isAdmin,
+      reportContent,
       deleteResource,
       recordRecentFile,
       renameResource,
@@ -1479,6 +1551,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       addResource,
       uploadResource,
       shareLink,
+      isAdmin,
+      reportContent,
       deleteResource,
       recordRecentFile,
       renameResource,

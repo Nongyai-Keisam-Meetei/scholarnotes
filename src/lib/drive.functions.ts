@@ -254,7 +254,10 @@ export const deleteNote = createServerFn({ method: 'POST' })
       .maybeSingle();
     if (error) return { error: "Couldn't delete the file. Please try again." };
     if (!row) return { error: null };
-    if (row.uploader_id !== context.userId) return { error: 'Only the student who uploaded this can delete it.' };
+    if (row.uploader_id !== context.userId) {
+      const { data: admin } = await context.supabase.rpc('is_admin');
+      if (admin !== true) return { error: 'Only the student who uploaded this can delete it.' };
+    }
 
     // The row's JSON is client-writable, so each file's ownership is checked against Drive's own tags.
     const stored = row.item as { driveFileId?: unknown; images?: unknown } | null;
@@ -271,7 +274,7 @@ export const deleteNote = createServerFn({ method: 'POST' })
       try {
         for (const id of ids) {
           const info = await driveFileInfo(id);
-          if (info?.ours && info.uploader === context.userId) await driveDelete(id);
+          if (info?.ours && info.uploader === row.uploader_id) await driveDelete(id);
         }
       } catch (e) {
         console.error(e);

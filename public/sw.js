@@ -1,6 +1,81 @@
-// Service worker for push notifications. It caches nothing.
-self.addEventListener('install', () => self.skipWaiting());
+// Service worker: keeps the app's own files for offline use, and shows push notifications.
+// Student data is never cached here.
+const CACHE = 'scholar-app-v1';
+const PAGES = ['/', '/subject-notes', '/calendar', '/notice-board', '/profile'];
+const ICONS = ['/icon-192.png', '/manifest.webmanifest'];
+const FONTS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
+
+function isAppFile(url) {
+  if (FONTS.includes(url.origin)) return true;
+  return url.origin === self.location.origin && (url.pathname.startsWith('/assets/') || ICONS.includes(url.pathname));
+}
+
+async function save(key, response) {
+  const cache = await caches.open(CACHE);
+  await cache.put(key, response);
+  // Each deploy brings new file names, so drop the oldest ones.
+  const keys = await cache.keys();
+  const old = keys.filter((k) => new URL(k.url).pathname.startsWith('/assets/'));
+  await Promise.all(old.slice(0, Math.max(0, old.length - 150)).map((k) => cache.delete(k)));
+}
+
+self.addEventListener('install', (event) => {
+  self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => Promise.allSettled([...PAGES, ...ICONS].map((path) => cache.add(path))))
+  );
+});
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+
+  // Pages: the network first so updates arrive, the saved copy when there is none.
+  if (request.mode === 'navigate' && url.origin === self.location.origin) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok && !response.redirected && PAGES.includes(url.pathname)) {
+            event.waitUntil(save(url.pathname, response.clone()));
+          }
+          return response;
+        })
+        .catch(async () => (await caches.match(url.pathname)) || (await caches.match('/')) || Response.error())
+    );
+    return;
+  }
+
+  // Scripts, styles and fonts never change under the same name, so the saved copy is used first.
+  if (isAppFile(url)) {
+    event.respondWith(
+      caches.match(request).then(
+        (hit) =>
+          hit ||
+          fetch(request).then((response) => {
+            if (response.ok) event.waitUntil(save(request, response.clone()));
+            return response;
+          })
+      )
+    );
+  }
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'cache' || !Array.isArray(event.data.urls)) return;
+  event.waitUntil(
+    Promise.allSettled(
+      event.data.urls
+        .filter((url) => isAppFile(new URL(url, self.location.origin)))
+        .map(async (url) => {
+          if (await caches.match(url)) return;
+          const response = await fetch(url);
+          if (response.ok) await save(url, response);
+        })
+    )
+  );
+});
 
 self.addEventListener('push', (event) => {
   let data = {};

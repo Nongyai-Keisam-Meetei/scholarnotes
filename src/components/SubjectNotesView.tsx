@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import { useSearch } from '@tanstack/react-router';
 import {
@@ -15,6 +15,9 @@ import {
 } from 'lucide-react';
 import { AppShell } from './AppShell';
 import { useOpenItem } from '@/lib/use-open-item';
+import { ReportButton } from './ReportButton';
+import { useLongPress } from '@/lib/use-long-press';
+import { ConfirmDialog } from './ConfirmDialog';
 import { useScholar } from './ScholarProvider';
 import { SubjectIcon } from './SubjectIcon';
 import {
@@ -66,6 +69,8 @@ export function SubjectNotesView() {
     deleteResource,
     renameResource,
     canDelete,
+    isAdmin,
+    reportContent,
     getSubjectFileCount,
     recordRecentFile,
     showToast,
@@ -90,6 +95,8 @@ export function SubjectNotesView() {
   // Phones only: the filters stay folded away until asked for.
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<ResourceItem | null>(null);
+  const [reporting, setReporting] = useState<ResourceItem | null>(null);
+  const longPress = useLongPress();
   const [renaming, setRenaming] = useState<ResourceItem | null>(null);
   const [viewingImage, setViewingImage] = useState<ResourceItem | null>(null);
   // The note that was just uploaded: it animates into the list and stays highlighted briefly.
@@ -483,6 +490,9 @@ export function SubjectNotesView() {
                 return (
                   <motion.article
                     key={item.id}
+                    {...longPress(
+                      item.ownerId && !isAdmin && !canDelete(item) ? () => setReporting(item) : null
+                    )}
                     data-item-id={item.id}
                     data-fresh={item.id === freshId ? 'true' : undefined}
                     initial={
@@ -497,7 +507,7 @@ export function SubjectNotesView() {
                       if (window.getSelection()?.toString()) return;
                       selectItem(item.id);
                     }}
-                    className={`group relative cursor-pointer border rounded p-4 sm:p-5 flex gap-4 has-[[data-card-select]:focus-visible]:ring-2 has-[[data-card-select]:focus-visible]:ring-light-secondary/50 transition-[border-color,box-shadow,background-color] duration-200 hover:shadow-sm ${
+                    className={`group relative pointer-coarse:select-none [-webkit-touch-callout:none] cursor-pointer border rounded p-4 sm:p-5 flex gap-4 has-[[data-card-select]:focus-visible]:ring-2 has-[[data-card-select]:focus-visible]:ring-light-secondary/50 transition-[border-color,box-shadow,background-color] duration-200 hover:shadow-sm ${
                       item.id === freshId
                         ? 'bg-light-surface-container-lowest border-light-secondary ring-3 ring-light-secondary/25'
                         : isSelected
@@ -630,7 +640,10 @@ export function SubjectNotesView() {
                               />
                             </button>
                           )}
-                          {canDelete(item) && (
+                          {!isAdmin && item.ownerId && !canDelete(item) && (
+                            <ReportButton onClick={() => setReporting(item)} />
+                          )}
+                          {(isAdmin ? Boolean(item.ownerId) : canDelete(item)) && (
                             <button
                               type="button"
                               onClick={() => setPendingDelete(item)}
@@ -800,56 +813,31 @@ export function SubjectNotesView() {
       />
 
       {/* Delete Confirmation Modal */}
-      {pendingDelete && (
-        <div
-          className="fixed inset-0 z-50 bg-light-inverse-surface/50 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="delete-modal-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setPendingDelete(null);
-          }}
-        >
-          <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded w-full max-w-md p-6 flex flex-col gap-5 shadow-lg">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded bg-light-error-container text-light-on-error-container flex items-center justify-center shrink-0">
-                <Trash2 className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <div className="flex flex-col gap-1">
-                <h2
-                  id="delete-modal-title"
-                  className="font-headline text-title-lg text-light-on-surface"
-                >
-                  Delete file?
-                </h2>
-                <p className="font-body text-body-md text-light-on-surface-variant">
-                  Are you sure you want to delete{' '}
-                  <span className="font-medium text-light-on-surface">
-                    {pendingDelete.title}
-                  </span>
-                  ? Everyone in the subject will lose access to it.
-                </p>
-              </div>
-            </div>
-            <div className="flex justify-end gap-3 pt-2 border-t border-light-outline-variant">
-              <button
-                type="button"
-                onClick={() => setPendingDelete(null)}
-                className="px-4 py-2 rounded border border-light-outline-variant text-label-lg font-label text-light-on-surface hover:bg-light-surface-container-low"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={confirmDelete}
-                className="px-4 py-2 rounded bg-light-error text-light-on-error text-label-lg font-label hover:opacity-90"
-              >
-                Delete file
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {pendingDelete && (
+          <ConfirmDialog
+            title="Delete file?"
+            message={`Are you sure you want to delete ${pendingDelete.title}? Everyone in the subject will lose access to it.`}
+            confirmLabel="Delete file"
+            onConfirm={confirmDelete}
+            onCancel={() => setPendingDelete(null)}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {reporting && (
+          <ConfirmDialog
+            title="Report to admin?"
+            message={`${reporting.title} will be sent to the admin to review.`}
+            confirmLabel="Report"
+            onConfirm={() => {
+              if (reporting) void reportContent('note', reporting.id);
+              setReporting(null);
+            }}
+            onCancel={() => setReporting(null)}
+          />
+        )}
+      </AnimatePresence>
     </AppShell>
   );
 }

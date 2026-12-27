@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import { useState } from 'react';
 import { Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { ClassDialog, type ClassFields } from './ClassDialog';
@@ -274,6 +275,7 @@ export function WeeklyScheduleEditor() {
 
       {addingCourse && <CourseDialog onSave={saveCourse} onClose={() => setAddingCourse(false)} />}
 
+      <AnimatePresence>
       {pending && (
         <ConfirmDialog
           title={pending.kind === 'class' ? 'Delete this class?' : 'Delete this course?'}
@@ -287,6 +289,7 @@ export function WeeklyScheduleEditor() {
           onCancel={() => setPending(null)}
         />
       )}
+      </AnimatePresence>
 
       {dialog && (
         <ClassDialog

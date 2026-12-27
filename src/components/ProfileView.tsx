@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -5,6 +6,7 @@ import { ChevronDown, LogOut } from 'lucide-react';
 import { ConfirmDialog } from './ConfirmDialog';
 import { AppShell } from './AppShell';
 import { PushSetting } from './PushSetting';
+import { ReportsPanel } from './ReportsPanel';
 import { useScholar } from './ScholarProvider';
 import { Switch } from './ui/switch';
 import { WeeklyScheduleEditor } from './WeeklyScheduleEditor';
@@ -23,6 +25,7 @@ export function ProfileView() {
     signOut,
     semester,
     updateSemester,
+    isAdmin,
   } = useScholar();
 
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
@@ -55,6 +58,7 @@ export function ProfileView() {
         </div>
       </header>
 
+      <AnimatePresence>
       {confirmingSignOut && (
         <ConfirmDialog
           title="Sign out?"
@@ -64,6 +68,7 @@ export function ProfileView() {
           onCancel={() => setConfirmingSignOut(false)}
         />
       )}
+      </AnimatePresence>
 
       {/* Profile Content */}
       <div className="w-full flex flex-col gap-6">
@@ -113,6 +118,8 @@ export function ProfileView() {
               ))}
             </select>
           </label>
+
+          {isAdmin && <ReportsPanel />}
 
           {/* Enrolled Subjects */}
           <details className="group">

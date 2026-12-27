@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 
 interface ConfirmDialogProps {
   title: string;
@@ -10,6 +11,7 @@ interface ConfirmDialogProps {
 
 /** A small "are you sure?" card for actions that can't be taken back with one tap. */
 export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onCancel }: ConfirmDialogProps) {
+  const still = useReducedMotion();
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onCancel();
@@ -19,7 +21,10 @@ export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onCance
   }, [onCancel]);
 
   return (
-    <div
+    <motion.div
+      initial={still ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, transition: { duration: still ? 0 : 0.15 } }}
       className="fixed inset-0 z-50 bg-light-inverse-surface/50 flex items-center justify-center p-4"
       role="alertdialog"
       aria-modal="true"
@@ -29,7 +34,12 @@ export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onCance
         if (event.target === event.currentTarget) onCancel();
       }}
     >
-      <div className="w-full max-w-sm bg-light-surface-container-lowest border border-light-outline-variant rounded p-5 flex flex-col gap-4 shadow-lg">
+      <motion.div
+        initial={still ? false : { scale: 0.85, y: 24 }}
+        animate={{ scale: 1, y: 0 }}
+        exit={still ? {} : { scale: 0.92, y: 12 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+        className="w-full max-w-sm bg-light-surface-container-lowest border border-light-outline-variant rounded p-5 flex flex-col gap-4 shadow-lg">
         <div className="flex flex-col gap-1">
           <h2 id="confirm-title" className="font-headline text-title-lg text-light-on-surface">
             {title}
@@ -56,7 +66,7 @@ export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onCance
             {confirmLabel}
           </button>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

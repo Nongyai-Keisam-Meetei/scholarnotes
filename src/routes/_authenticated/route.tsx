@@ -2,8 +2,10 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 
 import { AppSkeleton } from "@/components/AppSkeleton";
 import { DownloadToast } from "@/components/DownloadToast";
+import { OfflineSupport } from "@/components/OfflineSupport";
 import { useScholar } from "@/components/ScholarProvider";
 import { supabase } from "@/integrations/supabase/client";
+import { isOffline, storedUser } from "@/lib/offline";
 
 // Everything under this folder needs a signed-in student. The session lives in the
 // browser, so the gate runs client-side only.
@@ -13,7 +15,9 @@ export const Route = createFileRoute("/_authenticated")({
     // Runs on every page change, so read the saved session instead of asking the server
     // (getUser) each time. Data stays protected by the database's row-level security.
     const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/auth" });
+    // Offline, an expired session can't be renewed, so the saved sign-in is accepted
+    // for viewing what is already on the device.
+    if (!data.session && !(isOffline() && storedUser())) throw redirect({ to: "/auth" });
   },
   pendingComponent: AppSkeleton,
   component: AuthenticatedLayout,
@@ -26,6 +30,7 @@ function AuthenticatedLayout() {
     <>
       <Outlet />
       <DownloadToast />
+      <OfflineSupport />
     </>
   );
   if (workspaceStatus === "loading") return <AppSkeleton />;

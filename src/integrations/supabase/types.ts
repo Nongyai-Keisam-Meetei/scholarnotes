@@ -64,6 +64,12 @@ export type Database = {
         }
         Relationships: []
       }
+      content_reports: {
+        Row: { created_at: string; id: string; kind: string; reporter_id: string; target_id: string }
+        Insert: { created_at?: string; id?: string; kind: string; reporter_id?: string; target_id: string }
+        Update: { created_at?: string; id?: string; kind?: string; reporter_id?: string; target_id?: string }
+        Relationships: []
+      }
       shared_resources: {
         Row: {
           created_at: string
@@ -97,6 +103,10 @@ export type Database = {
       edit_shared_notice: {
         Args: { notice_id: string; changes: Json }
         Returns: undefined
+      }
+      is_admin: {
+        Args: never
+        Returns: boolean
       }
       rename_shared_resource: {
         Args: { resource_id: string; new_title: string }

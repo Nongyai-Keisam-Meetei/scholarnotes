@@ -1,8 +1,12 @@
+import { AnimatePresence } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearch } from '@tanstack/react-router';
 import { BellPlus, Check, Pencil, Search, Trash2, X } from 'lucide-react';
 import { AppShell } from './AppShell';
 import { useOpenItem } from '@/lib/use-open-item';
+import { ReportButton } from './ReportButton';
+import { useLongPress } from '@/lib/use-long-press';
+import { ConfirmDialog } from './ConfirmDialog';
 import { useScholar } from './ScholarProvider';
 import {
   NoticeCategory,
@@ -21,6 +25,8 @@ export function NoticeBoardView() {
     notices,
     addNotice,
     canEditNotice,
+    isAdmin,
+    reportContent,
     updateNotice,
     deleteNotice,
     pinNoticeToCalendar,
@@ -29,6 +35,9 @@ export function NoticeBoardView() {
     semester,
   } = useScholar();
 
+  const [pendingDelete, setPendingDelete] = useState<NoticeItem | null>(null);
+  const [reporting, setReporting] = useState<NoticeItem | null>(null);
+  const longPress = useLongPress();
   const [filter, setFilter] = useState<NoticeFilter>('all');
   const [modalOpen, setModalOpen] = useState(false);
   // Set while an existing notice is being edited, instead of a new one posted.
@@ -90,11 +99,6 @@ export function NoticeBoardView() {
     setNewBody(notice.body === DEFAULT_BODY ? '' : notice.body);
     setNewDate(notice.calendarDate ?? '');
     setModalOpen(true);
-  };
-
-  const handleDelete = async (notice: NoticeItem) => {
-    if (!window.confirm(`Delete "${notice.title}"? It will be removed for everyone.`)) return;
-    await deleteNotice(notice.id);
   };
 
   const handlePublish = async (e: React.FormEvent) => {
@@ -220,7 +224,12 @@ export function NoticeBoardView() {
               <article
                 key={notice.id}
                 data-item-id={notice.id}
-                className={`bg-light-surface-container-lowest border rounded p-6 flex flex-col gap-4 ${
+                {...longPress(
+                  notice.authorId && !isAdmin && !canEditNotice(notice)
+                    ? () => setReporting(notice)
+                    : null
+                )}
+                className={`pointer-coarse:select-none [-webkit-touch-callout:none] bg-light-surface-container-lowest border rounded p-6 flex flex-col gap-4 ${
                   highlightId === notice.id
                     ? 'border-light-secondary ring-2 ring-light-secondary/50'
                     : 'border-light-outline-variant'
@@ -277,7 +286,7 @@ export function NoticeBoardView() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDelete(notice)}
+                          onClick={() => setPendingDelete(notice)}
                           aria-label={`Delete ${notice.title}`}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-light-outline-variant text-label-md font-label text-light-error hover:bg-light-error-container whitespace-nowrap transition-colors"
                         >
@@ -285,6 +294,21 @@ export function NoticeBoardView() {
                           Delete
                         </button>
                       </>
+                    )}
+                    {notice.authorId && !canEditNotice(notice) && (
+                      isAdmin ? (
+                        <button
+                          type="button"
+                          onClick={() => setPendingDelete(notice)}
+                          aria-label={`Delete ${notice.title}`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-light-outline-variant text-label-md font-label text-light-error hover:bg-light-error-container whitespace-nowrap"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          Delete
+                        </button>
+                      ) : (
+                        <ReportButton onClick={() => setReporting(notice)} />
+                      )
                     )}
                     {notice.actionType === 'exam' && (
                       <>
@@ -541,6 +565,34 @@ export function NoticeBoardView() {
           </form>
         </div>
       )}
+      <AnimatePresence>
+        {pendingDelete && (
+          <ConfirmDialog
+            title="Delete notice?"
+            message={`${pendingDelete.title} will be removed for everyone.`}
+            confirmLabel="Delete notice"
+            onConfirm={() => {
+              if (pendingDelete) void deleteNotice(pendingDelete.id);
+              setPendingDelete(null);
+            }}
+            onCancel={() => setPendingDelete(null)}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {reporting && (
+          <ConfirmDialog
+            title="Report to admin?"
+            message={`${reporting.title} will be sent to the admin to review.`}
+            confirmLabel="Report"
+            onConfirm={() => {
+              if (reporting) void reportContent('notice', reporting.id);
+              setReporting(null);
+            }}
+            onCancel={() => setReporting(null)}
+          />
+        )}
+      </AnimatePresence>
     </AppShell>
   );
 }
