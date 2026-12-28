@@ -181,7 +181,7 @@ describe('classes that did not happen', () => {
   const now = new Date(2027, 0, 4, 12, 0);
 
   it('are left out of the totals, even if ticked', () => {
-    const [course] = attendanceByCourse(classes, [], { [key]: true }, '2027-01-04', now, { [key]: true });
+    const [course] = attendanceByCourse(classes, DEFAULT_COURSES, { [key]: true }, '2027-01-04', now, { [key]: true });
     expect(course).toMatchObject({ attended: 0, total: 0 });
   });
 

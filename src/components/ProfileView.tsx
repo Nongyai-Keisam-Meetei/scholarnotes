@@ -1,10 +1,10 @@
 import { AnimatePresence } from 'motion/react';
-import { Link } from '@tanstack/react-router';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { ChevronDown, LogOut } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { ConfirmDialog } from './ConfirmDialog';
 import { AppShell } from './AppShell';
+import { EnrolledSubjects } from './EnrolledSubjects';
 import { PushSetting } from './PushSetting';
 import { ReportsPanel } from './ReportsPanel';
 import { useScholar } from './ScholarProvider';
@@ -17,7 +17,6 @@ const card = 'rounded border border-light-outline-variant bg-light-surface-conta
 export function ProfileView() {
   const navigate = useNavigate();
   const {
-    subjects,
     userEmail,
     displayName,
     initials,
@@ -120,50 +119,9 @@ export function ProfileView() {
             </div>
           )}
 
-          {/* Enrolled Subjects */}
-          <details className={`group ${card}`}>
-            <summary className="flex items-center justify-between gap-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-              <h3 className="font-headline text-title-md text-light-on-surface">
-                Enrolled subjects
-              </h3>
-              <span className="flex items-center gap-2 font-mono text-label-sm text-light-on-surface-variant">
-                {subjects.length}
-                <ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" aria-hidden="true" />
-              </span>
-            </summary>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-3">
-              {subjects.map((sub) => {
-                const pct = sub.total ? Math.round((sub.attended / sub.total) * 100) : 0;
-                const below = sub.total > 0 && pct < 80;
-                const chipClass = below
-                  ? 'bg-light-error-container text-light-on-error-container'
-                  : sub.tone === 'icy-blue'
-                    ? 'bg-icy-blue text-light-on-tertiary-container'
-                    : 'bg-pale-sky text-light-on-secondary-container';
-                return (
-                  <Link
-                    key={sub.code}
-                    to="/subject-notes" search={{ subject: sub.code }}
-                    className="px-3 py-2 rounded bg-light-surface-container-low border border-light-outline-variant hover:border-light-secondary flex items-center justify-between gap-3 transition-colors duration-100"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-mono text-label-sm text-light-secondary">
-                        {sub.code}
-                      </div>
-                      <div className="font-title text-title-md text-light-on-surface truncate">
-                        {sub.name}
-                      </div>
-                    </div>
-                    <span
-                      className={`font-mono text-label-sm px-2 py-0.5 rounded-sm shrink-0 tabular-nums whitespace-nowrap ${chipClass}`}
-                    >
-                      {pct}% att.
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
-          </details>
+          <div className={card}>
+            <EnrolledSubjects />
+          </div>
 
           <div className={card}>
             <WeeklyScheduleEditor />

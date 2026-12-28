@@ -809,10 +809,10 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     [weeklyClasses, courses, attendanceLog, notHeldLog, attendanceStart, now]
   );
 
-  // The subjects shown everywhere are the courses in the weekly timetable, nothing else.
+  // The subjects shown everywhere are the ones the student is enrolled in.
   const subjects = useMemo(
-    () => subjectsFrom(weeklyClasses, courses, attendanceTracker),
-    [weeklyClasses, courses, attendanceTracker]
+    () => subjectsFrom(courses, attendanceTracker),
+    [courses, attendanceTracker]
   );
 
   const setWeeklyClasses = useCallback((next: WeeklyClass[]) => {

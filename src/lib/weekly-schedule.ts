@@ -84,6 +84,16 @@ export function codesIn(text: string): string[] {
   return [...new Set(found.map(normalizeCode))];
 }
 
+/**
+ * The enrolled subjects a timetable label stands for. None means it is a break ("Library") or
+ * a subject the student isn't enrolled in, and there is nothing to attend.
+ */
+export function enrolledIn(title: string, courses: Course[]): string[] {
+  const enrolled = new Set(courses.map((c) => normalizeCode(c.code)));
+  // The whole label is checked too, for a subject whose code isn't letters and digits.
+  return unique([...codesIn(title), normalizeCode(title)]).filter((code) => enrolled.has(code));
+}
+
 function unique(values: string[]): string[] {
   return [...new Set(values.filter(Boolean))];
 }
@@ -104,7 +114,8 @@ export function sessionsForDate(
     .filter((c) => c.day === day)
     .sort(compareClasses)
     .map((c) => {
-      const matched = codesIn(c.title)
+      const codes = enrolledIn(c.title, courses);
+      const matched = codes
         .map((code) => byCode.get(code))
         .filter((course): course is Course => Boolean(course));
       const id = `${key}|${c.id}`;
@@ -119,6 +130,7 @@ export function sessionsForDate(
         instructor: unique(matched.map((m) => m.faculty)).join(', '),
         attended: attendance[id] === true,
         notHeld: notHeld[id] === true,
+        isBreak: codes.length === 0,
       };
     });
 }
@@ -191,8 +203,8 @@ const pad2 = (n: number) => String(n).padStart(2, '0');
 /**
  * Attendance per course, worked out from the timetable and the student's ticks. A class counts
  * as held once its start time has passed, from `startKey` until now; a tick on a class that
- * hasn't started yet counts too. A label naming two courses ("PH1101/CH1101 (1)") counts for
- * both; a label naming none ("Library") counts for no course.
+ * hasn't started yet counts too. Only enrolled subjects are counted. A label naming two of
+ * them ("PH1101/CH1101 (1)") counts for both; "Library" counts for none.
  */
 export function attendanceByCourse(
   classes: WeeklyClass[],
@@ -207,12 +219,11 @@ export function attendanceByCourse(
   const byCode = new Map(courses.map((c) => [normalizeCode(c.code), c]));
   const ordered = [...classes].sort(compareClasses);
 
-  // Every course in the timetable is listed, even before its first class.
+  // Every enrolled subject is listed, even before its first class: timetabled ones first.
   const stats = new Map<string, CourseAttendance>();
-  for (const c of ordered) {
-    for (const code of codesIn(c.title)) {
-      if (!stats.has(code)) stats.set(code, { code, name: byCode.get(code)?.name || code, attended: 0, total: 0 });
-    }
+  const codes = unique([...ordered.flatMap((c) => enrolledIn(c.title, courses)), ...byCode.keys()]);
+  for (const code of codes) {
+    stats.set(code, { code, name: byCode.get(code)?.name || code, attended: 0, total: 0 });
   }
 
   const end = parseKey(today);
@@ -227,7 +238,7 @@ export function attendanceByCourse(
       const ticked = attendance[`${key}|${c.id}`] === true;
       const held = isTeachingDay(key) && (key < today || c.start <= nowTime);
       if (!held && !ticked) continue;
-      for (const code of codesIn(c.title)) {
+      for (const code of enrolledIn(c.title, courses)) {
         const stat = stats.get(code)!;
         stat.total += 1;
         if (ticked) stat.attended += 1;
@@ -252,15 +263,14 @@ const SUBJECT_ICONS: Record<string, SubjectIconName> = {
   ME: 'memory',
 };
 
-/** The student's subjects: exactly the course codes in the weekly timetable, in code order. */
+/** The student's subjects: the ones they are enrolled in, in code order. */
 export function subjectsFrom(
-  classes: WeeklyClass[],
   courses: Course[],
   tracker: CourseAttendance[] | null = null
 ): Subject[] {
   const names = new Map(courses.map((c) => [normalizeCode(c.code), c]));
   const marks = new Map((tracker ?? []).map((row) => [row.code, row]));
-  return unique(classes.flatMap((c) => codesIn(c.title)))
+  return [...names.keys()]
     .sort()
     .map((code, index) => {
       const course = names.get(code);
@@ -283,14 +293,14 @@ export function subjectsFrom(
 }
 
 /** How many classes of a course are timetabled from Monday to Sunday of the week holding `date`. */
-export function classesInWeek(classes: WeeklyClass[], date: Date): number {
+export function classesInWeek(classes: WeeklyClass[], courses: Course[], date: Date): number {
   const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate() - weekdayIndex(date));
   let count = 0;
   for (let day = 0; day < 7; day++) {
     const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + day);
-    // Holidays and breaks have no classes; "Library" has no course code and isn't one.
+    // Holidays and breaks have no classes; "Library" isn't an enrolled subject, so isn't one.
     if (!isTeachingDay(dateKey(d))) continue;
-    count += classes.filter((c) => c.day === day && codesIn(c.title).length > 0).length;
+    count += classes.filter((c) => c.day === day && enrolledIn(c.title, courses).length > 0).length;
   }
   return count;
 }

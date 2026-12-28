@@ -11,13 +11,15 @@ interface CourseDialogProps {
   /** Saves the course. Returns a message when it can't be saved, or null once it is. */
   onSave: (course: Course) => string | null;
   onClose: () => void;
+  /** The subject being changed; absent when adding one. */
+  editing?: Course | undefined;
 }
 
-/** The card that opens from Add course. */
-export function CourseDialog({ onSave, onClose }: CourseDialogProps) {
-  const [code, setCode] = useState('');
-  const [name, setName] = useState('');
-  const [faculty, setFaculty] = useState('');
+/** The card for adding or changing an enrolled subject. */
+export function CourseDialog({ onSave, onClose, editing }: CourseDialogProps) {
+  const [code, setCode] = useState(editing?.code ?? '');
+  const [name, setName] = useState(editing?.name ?? '');
+  const [faculty, setFaculty] = useState(editing?.faculty ?? '');
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
@@ -30,7 +32,7 @@ export function CourseDialog({ onSave, onClose }: CourseDialogProps) {
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!code.trim()) return setProblem('Enter the course code, for example CH1101.');
+    if (!code.trim()) return setProblem('Enter the subject code, for example CH1101.');
     const refused = onSave({ code: code.trim(), name: name.trim(), faculty: faculty.trim() });
     if (refused) setProblem(refused);
   };
@@ -54,7 +56,7 @@ export function CourseDialog({ onSave, onClose }: CourseDialogProps) {
       >
         <div className="flex items-start justify-between gap-3">
           <h2 id="course-dialog-title" className="font-headline text-title-lg text-light-on-surface">
-            Add course
+            {editing ? 'Edit subject' : 'Add subject'}
           </h2>
           <button
             type="button"
@@ -66,12 +68,12 @@ export function CourseDialog({ onSave, onClose }: CourseDialogProps) {
           </button>
         </div>
         <label className="flex flex-col gap-1">
-          <span className="font-label text-label-md text-light-on-surface">Course code</span>
-          <input autoFocus value={code} maxLength={20} placeholder="e.g. CH1101" className={fieldClass}
+          <span className="font-label text-label-md text-light-on-surface">Subject code</span>
+          <input autoFocus={!editing} readOnly={Boolean(editing)} value={code} maxLength={20} placeholder="e.g. CH1101" className={fieldClass}
             onChange={(e) => { setCode(e.target.value); setProblem(null); }} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="font-label text-label-md text-light-on-surface">Course name (optional)</span>
+          <span className="font-label text-label-md text-light-on-surface">Subject name (optional)</span>
           <input value={name} maxLength={MAX_COURSE_NAME} className={fieldClass} onChange={(e) => setName(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1">
@@ -86,8 +88,8 @@ export function CourseDialog({ onSave, onClose }: CourseDialogProps) {
             Cancel
           </button>
           <button type="submit" className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-light-secondary text-light-on-secondary font-label text-label-lg hover:opacity-90">
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            Add course
+            {!editing && <Plus className="w-4 h-4" aria-hidden="true" />}
+            {editing ? 'Save' : 'Add subject'}
           </button>
         </div>
       </motion.form>

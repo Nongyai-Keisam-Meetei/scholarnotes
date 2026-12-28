@@ -11,7 +11,7 @@ export function nextSession(sessions: ScheduleSession[], now: Date) {
   const session = sessions
     // Timetable ids start with their date, so yesterday's list is ignored just after midnight.
     .filter((s) => !s.id.includes('|') || s.id.startsWith(today))
-    .filter((s) => !s.attended && !s.notHeld && (s.end ?? s.time) > time)
+    .filter((s) => !s.isBreak && !s.attended && !s.notHeld && (s.end ?? s.time) > time)
     .sort((a, b) => a.time.localeCompare(b.time))[0];
   return session ? { session, ongoing: session.time <= time } : null;
 }

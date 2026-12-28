@@ -52,7 +52,7 @@ export function CalendarView() {
     toggleChecklistItem,
     openSearch,
     displayName,
-    weeklyClasses,
+    weeklyClasses, courses,
   } = useScholar();
 
   const today = dateKey(new Date());
@@ -116,7 +116,7 @@ export function CalendarView() {
 
   const [pendingDelete, setPendingDelete] = useState<CalendarEvent | null>(null);
   const handleDeleteEvent = (ev: CalendarEvent) => setPendingDelete(ev);
-  const weekClasses = classesInWeek(weeklyClasses, new Date());
+  const weekClasses = classesInWeek(weeklyClasses, courses, new Date());
 
   // Small square tiles for phones; the full cards below show from the sm breakpoint up.
   const compactTiles = [

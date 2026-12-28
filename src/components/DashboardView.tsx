@@ -25,7 +25,7 @@ import {
 import { nextSession } from '@/lib/next-class';
 import { playFeedbackSound } from '@/lib/feedback-sound';
 import { useLongPress } from '@/lib/use-long-press';
-import { normalizeCode } from '@/lib/weekly-schedule';
+import { codesIn, normalizeCode } from '@/lib/weekly-schedule';
 import { downloadSharedZip, getSharedFile, isImageSet, openInDrive } from '@/lib/drive-client';
 import { isImageFile, isPdfFile } from '@/lib/drive-files';
 import { openedLabel, resolveRecent } from '@/lib/recent-files';
@@ -206,9 +206,9 @@ export function DashboardView() {
               </p>
             </div>
             <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums whitespace-nowrap">
-              <span className="hidden sm:inline">{schedule.length} sessions</span>
+              <span className="hidden sm:inline">{schedule.filter((s) => !s.isBreak).length} sessions</span>
               <span className="sm:hidden">
-                {schedule.filter((s) => s.attended).length}/{schedule.filter((s) => !s.notHeld).length} attended
+                {schedule.filter((s) => !s.isBreak && s.attended).length}/{schedule.filter((s) => !s.isBreak && !s.notHeld).length} attended
               </span>
             </span>
           </div>
@@ -230,6 +230,23 @@ export function DashboardView() {
               </p>
             )}
             {schedule.map((session) => {
+              // A break keeps its place in the day, quietly, with nothing to mark.
+              if (session.isBreak) {
+                return (
+                  <div
+                    key={session.id}
+                    className="py-2.5 px-2 -mx-2 grid grid-cols-[4rem_minmax(0,1fr)] sm:grid-cols-1 items-center gap-x-3 font-body text-body-sm text-light-on-surface-variant opacity-60"
+                  >
+                    <span className="sm:hidden font-mono text-label-sm tabular-nums whitespace-nowrap">
+                      {session.timeRange.split(' – ')[0]}
+                    </span>
+                    <span className="min-w-0 truncate">
+                      <span className="hidden sm:inline font-mono text-label-sm tabular-nums">{session.timeRange} · </span>
+                      {session.subjectCode} · {codesIn(session.subjectCode).length ? 'Not enrolled' : 'Break'}
+                    </span>
+                  </div>
+                );
+              }
               // Only timetable classes can be marked as not held.
               const fromTimetable = session.id.includes('|');
               const isNext = upcoming?.session.id === session.id;
@@ -342,7 +359,7 @@ export function DashboardView() {
               );
             })}
           </div>
-          {schedule.some((s) => s.id.includes('|')) && (
+          {schedule.some((s) => !s.isBreak && s.id.includes('|')) && (
             <p className="sm:hidden font-body text-body-sm text-light-on-surface-variant text-center">
               Touch and hold a class if it didn&apos;t happen.
             </p>

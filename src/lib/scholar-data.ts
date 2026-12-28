@@ -40,6 +40,8 @@ export interface ScheduleSession {
   attended: boolean;
   /** The student marked this day's class as not having happened. */
   notHeld?: boolean;
+  /** Library, or a subject not enrolled in: shown for the time, with nothing to mark. */
+  isBreak?: boolean;
 }
 
 /** One class in a student's weekly timetable. It repeats every week on `day`. */

@@ -42,7 +42,7 @@ describe('academic calendar', () => {
 
   it('shows and counts no classes in the vacation', () => {
     expect(sessionsForDate([monday], [], parseKey('2027-06-07'), {})).toEqual([]);
-    const [course] = attendanceByCourse([monday], [], {}, '2027-05-03', new Date(2027, 6, 1));
+    const [course] = attendanceByCourse([monday], [{ code: monday.title, name: '', faculty: '' }], {}, '2027-05-03', new Date(2027, 6, 1));
     expect(course?.total).toBe(1);
   });
 });

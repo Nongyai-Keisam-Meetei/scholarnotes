@@ -3,18 +3,15 @@ import { useState } from 'react';
 import { Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { ClassDialog, type ClassFields } from './ClassDialog';
 import { ConfirmDialog } from './ConfirmDialog';
-import { CourseDialog } from './CourseDialog';
 import { useScholar } from './ScholarProvider';
 import { DEFAULT_COURSES, DEFAULT_WEEKLY_CLASSES } from '@/lib/default-timetable';
-import type { Course, WeeklyClass } from '@/lib/scholar-data';
+import type { WeeklyClass } from '@/lib/scholar-data';
 import {
   DAY_NAMES,
   DAY_SHORT,
   MAX_CLASSES,
-  MAX_COURSES,
   compareClasses,
   newId,
-  normalizeCode,
   timeSlots,
 } from '@/lib/weekly-schedule';
 import { formatTimeRange } from '@/lib/dates';
@@ -22,7 +19,7 @@ import { formatTimeRange } from '@/lib/dates';
 const iconButton =
   'inline-flex items-center justify-center w-6 h-6 rounded-sm text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors';
 
-/** Profile section: the student's weekly timetable and course list. Today's classes appear on the dashboard. */
+/** Profile section: the student's weekly timetable. Today's classes appear on the dashboard. */
 export function WeeklyScheduleEditor() {
   const {
     weeklyClasses,
@@ -35,11 +32,10 @@ export function WeeklyScheduleEditor() {
   // The Add class card: open for one day, adding a class or changing `editing`.
   const [dialog, setDialog] = useState<{ day: number; editing: WeeklyClass | null } | null>(null);
 
-  const [addingCourse, setAddingCourse] = useState(false);
   // The class shown as a full card; every other class is a small one.
   const [expandedId, setExpandedId] = useState<string | null>(null);
   // What is waiting for a yes before it is deleted.
-  const [pending, setPending] = useState<{ kind: 'class'; item: WeeklyClass } | { kind: 'course'; item: Course } | null>(null);
+  const [pending, setPending] = useState<WeeklyClass | null>(null);
 
   // Saves from the card. Returns a message when the class can't be saved, so the card stays open.
   const saveClass = (fields: ClassFields): string | null => {
@@ -69,11 +65,7 @@ export function WeeklyScheduleEditor() {
 
   const confirmDelete = () => {
     if (!pending) return;
-    if (pending.kind === 'class') {
-      setWeeklyClasses(weeklyClasses.filter((c) => c.id !== pending.item.id));
-    } else {
-      setCourses(courses.filter((c) => c !== pending.item));
-    }
+    setWeeklyClasses(weeklyClasses.filter((c) => c.id !== pending.id));
     setPending(null);
   };
 
@@ -92,16 +84,6 @@ export function WeeklyScheduleEditor() {
     showToast('Default timetable restored');
   };
   const resetToDefault = () => setAsking('reset');
-
-  const saveCourse = (entry: Course): string | null => {
-    const key = normalizeCode(entry.code);
-    const existing = courses.some((c) => normalizeCode(c.code) === key);
-    if (!existing && courses.length >= MAX_COURSES) return `You can list up to ${MAX_COURSES} courses.`;
-    // Adding a code that is already listed updates it.
-    setCourses(existing ? courses.map((c) => (normalizeCode(c.code) === key ? entry : c)) : [...courses, entry]);
-    setAddingCourse(false);
-    return null;
-  };
 
   const sorted = [...weeklyClasses].sort(compareClasses);
   const visibleDays = DAY_NAMES.map((_, day) => day);
@@ -184,7 +166,7 @@ export function WeeklyScheduleEditor() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => setPending({ kind: 'class', item: c })}
+                            onClick={() => setPending(c)}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-light-outline-variant font-label text-label-md text-light-error hover:bg-light-error-container"
                           >
                             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -225,70 +207,11 @@ export function WeeklyScheduleEditor() {
         </div>
       </div>
 
-      {/* Courses: lets the dashboard show a course's name and teacher next to its code */}
-      <div className="flex flex-col gap-2 pt-2">
-        <div className="flex flex-col gap-0.5">
-          <span className="font-label text-label-md text-light-on-surface mb-4">Courses</span>
-          {/* <span className="font-body text-body-sm text-light-on-surface-variant">
-            List each course&apos;s name and faculty, and the dashboard shows them beside its code.
-          </span> */}
-        </div>
-        {courses.length > 0 && (
-          <div className="border border-light-outline-variant rounded overflow-x-auto">
-            <table className="w-full text-left">
-              <thead className="bg-light-surface-container-low">
-                <tr className="font-label text-label-md text-light-on-surface">
-                  <th className="px-3 py-2 font-medium">Code</th>
-                  <th className="px-3 py-2 font-medium">Course name</th>
-                  <th className="px-3 py-2 font-medium">Faculty</th>
-                  <th className="px-3 py-2 w-10">
-                    <span className="sr-only">Remove</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-light-outline-variant">
-                {courses.map((c) => (
-                  <tr key={normalizeCode(c.code)} className="font-body text-body-sm text-light-on-surface">
-                    <td className="px-3 py-2 font-mono text-label-sm whitespace-nowrap">{c.code}</td>
-                    <td className="px-3 py-2">{c.name || '—'}</td>
-                    <td className="px-3 py-2">{c.faculty || '—'}</td>
-                    <td className="px-3 py-2">
-                      <button
-                        type="button"
-                        aria-label={`Remove ${c.code}`}
-                        onClick={() => setPending({ kind: 'course', item: c })}
-                        className={`${iconButton} text-light-error`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <button
-          type="button"
-          onClick={() => setAddingCourse(true)}
-          className="self-start inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-dashed border-light-outline text-light-secondary font-label text-label-md hover:border-light-secondary hover:bg-light-secondary-container"
-        >
-          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-          Add course
-        </button>
-      </div>
-
-      {addingCourse && <CourseDialog onSave={saveCourse} onClose={() => setAddingCourse(false)} />}
-
       <AnimatePresence>
       {pending && (
         <ConfirmDialog
-          title={pending.kind === 'class' ? 'Delete this class?' : 'Delete this course?'}
-          message={
-            pending.kind === 'class'
-              ? `${pending.item.title}, ${DAY_NAMES[pending.item.day]} ${formatTimeRange(pending.item.start, pending.item.end)}, will be removed from your week.`
-              : `${pending.item.code} will be removed from your course list.`
-          }
+          title="Delete this class?"
+          message={`${pending.title}, ${DAY_NAMES[pending.day]} ${formatTimeRange(pending.start, pending.end)}, will be removed from your week.`}
           confirmLabel="Delete"
           onConfirm={confirmDelete}
           onCancel={() => setPending(null)}
@@ -303,7 +226,7 @@ export function WeeklyScheduleEditor() {
             message={
               asking === 'clear'
                 ? 'Every class will be removed from your weekly schedule.'
-                : 'Your schedule and course list will be replaced with the default Group III timetable.'
+                : 'Your schedule and enrolled subjects will be replaced with the default Group III timetable.'
             }
             confirmLabel={asking === 'clear' ? 'Clear all' : 'Reset'}
             onConfirm={confirmAsked}
