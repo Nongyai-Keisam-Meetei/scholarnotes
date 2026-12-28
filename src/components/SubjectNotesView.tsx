@@ -511,10 +511,10 @@ export function SubjectNotesView() {
                     data-item-id={item.id}
                     data-fresh={item.id === freshId ? 'true' : undefined}
                     initial={
-                      item.id === freshId ? { opacity: 0, y: -16, scale: 0.97 } : false
+                      item.id === freshId ? { opacity: 0 } : false
                     }
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.12 }}
                     onClick={(event) => {
                       // The buttons on the card do their own thing; so does dragging to select text.
                       if ((event.target as HTMLElement).closest('[data-card-action]'))
@@ -551,11 +551,6 @@ export function SubjectNotesView() {
                           <p className="font-mono text-body-sm text-light-on-surface-variant truncate">
                             {item.meta}
                           </p>
-                          {item.topic && (
-                            <p className="mt-1 max-w-full truncate font-mono text-label-sm text-light-secondary">
-                              # {item.topic}
-                            </p>
-                          )}
                         </div>
                         <div className="flex flex-col items-end gap-1 shrink-0">
                           <span
@@ -793,10 +788,10 @@ export function SubjectNotesView() {
 
       {/* Phones and tablets: upload floats above the Profile tab */}
       <motion.button
-        initial={reduceMotion ? false : { opacity: 0, scale: 0, y: 24 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
+        initial={reduceMotion ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
         whileTap={{ scale: 0.9 }}
-        transition={{ type: 'spring', stiffness: 420, damping: 22, delay: 0.2 }}
+        transition={{ duration: 0.12 }}
         type="button"
         onClick={() => setUploadOpen(true)}
         aria-label="Upload material"

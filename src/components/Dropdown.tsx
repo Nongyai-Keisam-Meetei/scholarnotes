@@ -56,7 +56,7 @@ export function Dropdown({
           position="popper"
           sideOffset={4}
           collisionPadding={8}
-          className="z-50 min-w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-1rem)] max-h-[min(20rem,var(--radix-select-content-available-height))] overflow-hidden rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface shadow-lg data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+          className="z-50 min-w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-1rem)] max-h-[min(20rem,var(--radix-select-content-available-height))] overflow-hidden rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface shadow-lg data-[state=open]:animate-in data-[state=open]:fade-in-0"
         >
           <Select.ScrollUpButton className={scrollButton}>
             <ChevronUp className="w-4 h-4" aria-hidden="true" />

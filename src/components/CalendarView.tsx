@@ -1,6 +1,6 @@
 import { ACADEMIC_PREFIX } from '@/lib/academic-calendar';
 import { useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   CalendarClock,
   CalendarPlus,
@@ -60,17 +60,24 @@ export function CalendarView() {
   const [selectedDay, setSelectedDay] = useState(today);
   const [view, setView] = useState(() => {
     const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() };
+    // `dir` is the way the month last moved, so the grid slides the matching way.
+    return { year: now.getFullYear(), month: now.getMonth(), dir: 1 };
   });
+  const reduceMotion = useReducedMotion();
+  const monthKey = `${view.year}-${view.month}`;
   const shiftMonth = (delta: number) =>
     setView(({ year, month }) => {
       const d = new Date(year, month + delta, 1);
-      return { year: d.getFullYear(), month: d.getMonth() };
+      return { year: d.getFullYear(), month: d.getMonth(), dir: delta };
     });
   const showDay = (key: string) => {
     const d = parseKey(key);
     setSelectedDay(key);
-    setView({ year: d.getFullYear(), month: d.getMonth() });
+    setView((prev) => ({
+      year: d.getFullYear(),
+      month: d.getMonth(),
+      dir: (d.getFullYear() - prev.year) * 12 + d.getMonth() - prev.month < 0 ? -1 : 1,
+    }));
   };
   const [modalOpen, setModalOpen] = useState(false);
   // On phones the day's details open in a pop-up card instead of a panel at the bottom of the page.
@@ -150,6 +157,8 @@ export function CalendarView() {
 
   return (
     <AppShell activeNav="calendar">
+      {/* `contents` keeps the page layout; the class sets everything here in regular weight. */}
+      <div className="calendar-regular contents">
       {/* Page Header & Unified Search */}
       <header className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-light-outline-variant pb-6">
         <div className="flex flex-col gap-1 shrink-0">
@@ -285,8 +294,19 @@ export function CalendarView() {
         >
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="min-w-0 truncate font-headline text-title-lg sm:text-headline-md text-light-on-surface">
-                {new Date(view.year, view.month, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
+              <h2 className="relative min-w-0 flex-1 overflow-hidden py-1 font-headline text-title-lg sm:text-headline-md text-light-on-surface">
+                <AnimatePresence initial={false} mode="popLayout">
+                  <motion.span
+                    key={monthKey}
+                    className="block w-full truncate"
+                    initial={{ opacity: 0, y: reduceMotion ? 0 : -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: reduceMotion ? 0 : 10 }}
+                    transition={{ duration: 0.12, ease: 'easeOut' }}
+                  >
+                    {new Date(view.year, view.month, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
+                  </motion.span>
+                </AnimatePresence>
               </h2>
               <div className="flex shrink-0 items-center gap-1 sm:gap-2">
                 {[
@@ -308,17 +328,17 @@ export function CalendarView() {
             </div>
             <div className="flex items-center gap-3 flex-wrap">
               <span className="inline-flex items-center gap-1.5 font-mono text-label-sm text-light-on-surface-variant">
-                <span className="w-2 h-2 rounded-full bg-pale-sky border border-light-outline-variant" />{' '}
+                <span className="w-2 h-2 rounded-full bg-dot-deadline" />{' '}
                 Deadline
               </span>
               <span className="inline-flex items-center gap-1.5 font-mono text-label-sm text-light-on-surface-variant">
-                <span className="w-2 h-2 rounded-full bg-light-error" /> Exam
+                <span className="w-2 h-2 rounded-full bg-dot-exam" /> Exam
               </span>
               <span className="inline-flex items-center gap-1.5 font-mono text-label-sm text-light-on-surface-variant">
-                <span className="w-2 h-2 rounded-full bg-icy-blue" /> Activity
+                <span className="w-2 h-2 rounded-full bg-dot-activity" /> Activity
               </span>
               <span className="inline-flex items-center gap-1.5 font-mono text-label-sm text-light-on-surface-variant">
-                <span className="w-2 h-2 rounded-full bg-success" /> Holiday
+                <span className="w-2 h-2 rounded-full bg-dot-holiday" /> Holiday
               </span>
             </div>
           </div>
@@ -337,13 +357,28 @@ export function CalendarView() {
                 ))}
               </div>
 
-              <div className="grid grid-cols-7 auto-rows-fr">
+              <div className="relative overflow-hidden">
+                <AnimatePresence initial={false} mode="popLayout" custom={view.dir}>
+                  <motion.div
+                    key={monthKey}
+                    custom={view.dir}
+                    variants={{
+                      enter: (dir: number) => ({ opacity: 0, x: reduceMotion ? 0 : `${Math.sign(dir) * 15}%` }),
+                      center: { opacity: 1, x: 0 },
+                      exit: (dir: number) => ({ opacity: 0, x: reduceMotion ? 0 : `${Math.sign(dir) * -15}%` }),
+                    }}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                    className="grid w-full grid-cols-7 auto-rows-fr"
+                  >
                 {monthGrid(view.year, view.month).map(({ key, day, inMonth }) => {
                   if (!inMonth)
                     return (
                       <div
                         key={key}
-                        className="min-w-0 min-h-12 sm:min-h-20 p-1 sm:p-2 border-r border-b border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant font-display text-title-md font-bold tabular-nums"
+                        className="min-w-0 min-h-12 sm:min-h-20 p-1 sm:p-2 border-r border-b border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant font-display text-title-md text-center tabular-nums"
                       >
                         {day}
                       </div>
@@ -369,7 +404,7 @@ export function CalendarView() {
                       }`}
                     >
                       <span
-                        className={`font-display text-title-md font-bold tabular-nums ${
+                        className={`font-display text-title-md text-center tabular-nums ${
                           isToday
                             ? 'text-light-secondary'
                             : isSelected
@@ -380,20 +415,20 @@ export function CalendarView() {
                         {day}
                         {isToday && <span className="hidden sm:inline font-mono text-label-sm"> · Today</span>}
                       </span>
-                      <span className="flex w-full items-center gap-1 sm:flex-col sm:items-stretch">
+                      <span className="flex w-full items-center justify-center gap-1 sm:flex-col sm:items-stretch sm:justify-start">
                       {dayEvents.slice(0, 2).map((ev) => {
                         const chipClass =
                           ev.type === 'holiday'
                             ? ev.optional
                               ? 'border border-light-outline-variant sm:text-light-on-surface-variant'
-                              : 'bg-success sm:text-white'
+                              : 'bg-dot-holiday sm:bg-success sm:text-white'
                             : ev.type === 'session'
                             ? 'bg-light-secondary sm:text-light-on-secondary'
                             : ev.type === 'exam'
-                              ? 'bg-light-error-container sm:text-light-on-error-container'
+                              ? 'bg-dot-exam sm:bg-light-error-container sm:text-light-on-error-container'
                               : ev.type === 'activity'
-                                ? 'bg-icy-blue sm:text-light-on-tertiary-container'
-                                : 'bg-pale-sky sm:text-light-on-secondary-container';
+                                ? 'bg-dot-activity sm:bg-icy-blue sm:text-light-on-tertiary-container'
+                                : 'bg-dot-deadline sm:bg-pale-sky sm:text-light-on-secondary-container';
                         return (
                           <span
                             key={ev.id}
@@ -406,13 +441,15 @@ export function CalendarView() {
                       })}
                       </span>
                       {dayEvents.length > 2 && (
-                        <span className="font-mono text-[10px] text-light-on-surface-variant">
+                        <span className="text-center font-mono text-[10px] text-light-on-surface-variant">
                           +{dayEvents.length - 2}<span className="hidden sm:inline"> more</span>
                         </span>
                       )}
                     </button>
                   );
                 })}
+              </motion.div>
+                </AnimatePresence>
               </div>
             </div>
           </div>
@@ -493,9 +530,9 @@ export function CalendarView() {
           }}
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.12 }}
             className="w-full max-w-sm max-h-[80dvh] overflow-y-auto overscroll-contain bg-light-surface-container-lowest border border-light-outline-variant rounded p-5 flex flex-col gap-4 shadow-lg"
           >
             <div className="flex items-start justify-between gap-3 border-b border-light-outline-variant pb-3">
@@ -653,6 +690,7 @@ export function CalendarView() {
           />
         )}
       </AnimatePresence>
+      </div>
     </AppShell>
   );
 }

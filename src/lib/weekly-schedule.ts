@@ -305,8 +305,11 @@ export function classesInWeek(classes: WeeklyClass[], courses: Course[], date: D
   return count;
 }
 
+/** The attendance, in percent, a student must keep. */
+export const MIN_ATTENDANCE = 75;
+
 /** Whether a class can be skipped, or how many must be attended, to stay at `minimum` percent. */
-export function attendanceHint(attended: number, total: number, minimum = 80): string {
+export function attendanceHint(attended: number, total: number, minimum = MIN_ATTENDANCE): string {
   if (total === 0) return 'No classes held yet';
   const spare = attended * 100 - minimum * total;
   if (spare >= 0) {

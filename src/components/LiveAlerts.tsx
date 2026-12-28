@@ -34,10 +34,10 @@ export function LiveAlerts({ alerts, onDismiss }: LiveAlertsProps) {
             key={alert.id}
             role="alert"
             layout={!reduceMotion}
-            initial={reduceMotion ? false : { opacity: 0, y: -24, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -16, scale: 0.97 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.12 }}
             className="pointer-events-auto flex items-start gap-3 rounded border border-light-outline-variant border-l-4 border-l-light-secondary bg-light-surface-container-lowest px-3.5 py-3 shadow-lg"
           >
             <span className="mt-0.5 shrink-0 text-light-secondary">

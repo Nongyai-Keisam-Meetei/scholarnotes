@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import type { SubjectCode } from '@/lib/scholar-data';
-import { attendanceHint } from '@/lib/weekly-schedule';
+import { attendanceHint, MIN_ATTENDANCE } from '@/lib/weekly-schedule';
 
 export interface AttendanceBar {
   code: string;
@@ -12,7 +12,7 @@ export interface AttendanceBar {
   link: SubjectCode | null;
 }
 
-const MINIMUM = 80;
+const MINIMUM = MIN_ATTENDANCE;
 const percent = (row: AttendanceBar) => (row.total ? Math.round((row.attended / row.total) * 100) : 0);
 
 const needsClasses = (row: AttendanceBar) => row.total > 0 && percent(row) < MINIMUM;
@@ -52,7 +52,7 @@ export function AttendanceChart({ rows }: { rows: AttendanceBar[] }) {
                   onClick={() => setPicked(r.code)}
                   onPointerEnter={(e) => e.pointerType === 'mouse' && setPicked(r.code)}
                   aria-pressed={picked === r.code}
-                  aria-label={`${r.code} ${r.name}: ${r.total ? `${pct}%, ${r.attended} of ${r.total} classes${below ? ', below 80%' : ''}` : 'no classes yet'}`}
+                  aria-label={`${r.code} ${r.name}: ${r.total ? `${pct}%, ${r.attended} of ${r.total} classes${below ? `, below ${MINIMUM}%` : ''}` : 'no classes yet'}`}
                   className={`relative flex-1 min-w-[1.9rem] sm:min-w-[2.6rem] flex flex-col items-center rounded-sm ${picked === r.code ? 'bg-light-surface-container' : ''}`}
                 >
                   <span className="relative block w-full h-40 mt-5">
@@ -99,7 +99,7 @@ export function AttendanceChart({ rows }: { rows: AttendanceBar[] }) {
             )}
           </>
         ) : (
-          <p className="font-body text-body-sm text-light-on-surface-variant">Tap a bar for details. Red is below 80%.</p>
+          <p className="font-body text-body-sm text-light-on-surface-variant">Tap a bar for details. Red is below {MINIMUM}%.</p>
         )}
       </div>
 

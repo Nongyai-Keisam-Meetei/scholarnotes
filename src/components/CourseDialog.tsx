@@ -49,9 +49,9 @@ export function CourseDialog({ onSave, onClose, editing }: CourseDialogProps) {
     >
       <motion.form
         onSubmit={handleSubmit}
-        initial={{ opacity: 0, scale: 0.95, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.12 }}
         className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-light-surface-container-lowest border border-light-outline-variant rounded p-5 sm:p-6 flex flex-col gap-4 shadow-lg"
       >
         <div className="flex items-start justify-between gap-3">

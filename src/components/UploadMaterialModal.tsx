@@ -124,9 +124,9 @@ export function UploadMaterialModal({
       }}
     >
       <motion.form
-        initial={reduceMotion ? false : { opacity: 0, scale: 0.9, y: 32 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ type: 'spring', stiffness: 380, damping: 26 }}
+        initial={reduceMotion ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.12 }}
         onSubmit={handlePublish}
         className="relative overflow-hidden bg-light-surface-container-lowest border border-light-outline-variant rounded w-full max-w-md p-6 flex flex-col gap-5 shadow-lg"
       >

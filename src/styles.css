@@ -79,6 +79,11 @@
   --color-icy-blue: oklch(0.8555 0.0537 229.17);
   --color-wisteria-blue: oklch(0.6813 0.0777 275.73);
   --color-success: oklch(0.4845 0.0939 161.76);
+  /* Calendar markers: bright enough to tell apart at a few pixels, in either theme. */
+  --color-dot-deadline: oklch(0.62 0.23 262);
+  --color-dot-exam: oklch(0.63 0.26 27);
+  --color-dot-activity: oklch(0.76 0.16 195);
+  --color-dot-holiday: oklch(0.72 0.22 145);
   --color-warning: oklch(0.5648 0.1250 61.67);
 
   /* Light Scheme Tokens */
@@ -413,4 +418,9 @@ img {
       scrollbar-color: var(--color-light-outline-variant) transparent;
     }
   }
+}
+
+/* The calendar page uses regular weight throughout. */
+.calendar-regular * {
+  font-weight: 400 !important;
 }

@@ -400,7 +400,7 @@ export function AppShell({
       <motion.main
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}
+        transition={{ duration: 0.12 }}
         className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-28 sm:pb-28 lg:pb-24 flex flex-col gap-6"
       >
         {children}

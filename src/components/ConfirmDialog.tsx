@@ -24,7 +24,8 @@ export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onCance
     <motion.div
       initial={still ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: still ? 0 : 0.15 } }}
+      exit={{ opacity: 0, transition: { duration: still ? 0 : 0.1 } }}
+      transition={{ duration: 0.12 }}
       className="fixed inset-0 z-50 bg-light-inverse-surface/50 flex items-center justify-center p-4"
       role="alertdialog"
       aria-modal="true"
@@ -34,11 +35,7 @@ export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onCance
         if (event.target === event.currentTarget) onCancel();
       }}
     >
-      <motion.div
-        initial={still ? false : { scale: 0.85, y: 24 }}
-        animate={{ scale: 1, y: 0 }}
-        exit={still ? {} : { scale: 0.92, y: 12 }}
-        transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+      <div
         className="w-full max-w-sm bg-light-surface-container-lowest border border-light-outline-variant rounded p-5 flex flex-col gap-4 shadow-lg">
         <div className="flex flex-col gap-1">
           <h2 id="confirm-title" className="font-headline text-title-lg text-light-on-surface">
@@ -66,7 +63,7 @@ export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onCance
             {confirmLabel}
           </button>
         </div>
-      </motion.div>
+      </div>
     </motion.div>
   );
 }

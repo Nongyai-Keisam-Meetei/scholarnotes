@@ -1,3 +1,4 @@
+import { MIN_ATTENDANCE } from '@/lib/weekly-schedule';
 import { AnimatePresence } from 'motion/react';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -167,7 +168,7 @@ export function ProfileView() {
                   Attendance threshold alerts
                 </div>
                 <div className="font-body text-body-sm text-light-on-surface-variant">
-                  Warn when any class drops below 80% attendance.
+                  Warn when any class drops below {MIN_ATTENDANCE}% attendance.
                 </div>
               </div>
               <Switch

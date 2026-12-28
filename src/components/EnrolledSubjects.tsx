@@ -8,7 +8,7 @@ import { useScholar } from './ScholarProvider';
 import { Dropdown } from './Dropdown';
 import type { Course } from '@/lib/scholar-data';
 import { SEMESTER_ELECTIVES, coursesForSemester, hasSemesterSubjects } from '@/lib/curriculum';
-import { MAX_COURSES, codesIn, normalizeCode } from '@/lib/weekly-schedule';
+import { MAX_COURSES, codesIn, normalizeCode, MIN_ATTENDANCE } from '@/lib/weekly-schedule';
 
 const iconButton =
   'inline-flex items-center justify-center w-9 h-9 shrink-0 rounded text-light-on-surface-variant hover:bg-light-surface-container';
@@ -75,7 +75,7 @@ export function EnrolledSubjects() {
                       <span className="block font-body text-body-sm text-light-on-surface-variant truncate">
                         {[course.code, course.faculty].filter(Boolean).join(' · ')}
                         {pct !== null && (
-                          <span className={pct < 80 ? 'text-light-error' : ''}> · {pct}%</span>
+                          <span className={pct < MIN_ATTENDANCE ? 'text-light-error' : ''}> · {pct}%</span>
                         )}
                       </span>
                     </Link>

@@ -25,7 +25,7 @@ import {
 import { nextSession } from '@/lib/next-class';
 import { playFeedbackSound } from '@/lib/feedback-sound';
 import { useLongPress } from '@/lib/use-long-press';
-import { codesIn, normalizeCode } from '@/lib/weekly-schedule';
+import { codesIn, normalizeCode, MIN_ATTENDANCE } from '@/lib/weekly-schedule';
 import { downloadSharedZip, getSharedFile, isImageSet, openInDrive } from '@/lib/drive-client';
 import { isImageFile, isPdfFile } from '@/lib/drive-files';
 import { openedLabel, resolveRecent } from '@/lib/recent-files';
@@ -437,7 +437,7 @@ export function DashboardView() {
             Class-wise attendance
           </h2>
           <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums">
-            {trackerRows.length} courses · 80% min
+            {trackerRows.length} courses · {MIN_ATTENDANCE}% min
           </span>
         </div>
         {trackerRows.length > 0 && <AttendanceChart rows={trackerRows} />}
