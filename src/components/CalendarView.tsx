@@ -1,3 +1,4 @@
+import { growFromTap } from '@/lib/grow-from-tap';
 import { ACADEMIC_PREFIX } from '@/lib/academic-calendar';
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -534,7 +535,7 @@ export function CalendarView() {
             if (e.target === e.currentTarget) setDayPopupOpen(false);
           }}
         >
-          <motion.div
+          <motion.div ref={growFromTap}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.18 }}
@@ -597,7 +598,7 @@ export function CalendarView() {
             if (e.target === e.currentTarget) setModalOpen(false);
           }}
         >
-          <form
+          <form ref={growFromTap}
             onSubmit={handleSaveActivity}
             className="bg-light-surface-container-lowest border border-light-outline-variant rounded w-full max-w-md p-6 flex flex-col gap-5 shadow-lg"
           >

@@ -1,3 +1,4 @@
+import { growFromTap } from '@/lib/grow-from-tap';
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Camera, Check, CloudUpload, X } from 'lucide-react';
@@ -123,7 +124,7 @@ export function UploadMaterialModal({
         if (e.target === e.currentTarget && phase === 'idle') onClose();
       }}
     >
-      <motion.form
+      <motion.form ref={growFromTap}
         initial={reduceMotion ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.18 }}

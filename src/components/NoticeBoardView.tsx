@@ -1,3 +1,4 @@
+import { growFromTap } from '@/lib/grow-from-tap';
 import { AnimatePresence } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearch } from '@tanstack/react-router';
@@ -484,7 +485,7 @@ export function NoticeBoardView() {
             if (e.target === e.currentTarget && !saving) closeModal();
           }}
         >
-          <form
+          <form ref={growFromTap}
             onSubmit={handlePublish}
             className="bg-light-surface-container-lowest border border-light-outline-variant rounded w-full max-w-md p-6 flex flex-col gap-5 shadow-lg"
           >

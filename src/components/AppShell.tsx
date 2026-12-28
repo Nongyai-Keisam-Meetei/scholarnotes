@@ -3,7 +3,7 @@ import { FilledTabIcon } from './FilledTabIcon';
 import { dateKey, eventDate, eventEnd, formatShortDate } from '@/lib/dates';
 import { Link } from '@tanstack/react-router';
 import { useNavigate } from '@tanstack/react-router';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   BookOpen,
   Calendar,
@@ -47,6 +47,7 @@ export function AppShell({
   showSidebarWidgets = true,
 }: AppShellProps) {
   const navigate = useNavigate();
+  const still = useReducedMotion();
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
   const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
   const {
@@ -426,6 +427,7 @@ export function AppShell({
           {mobileTabs.map((tab, index) => {
             const isActive = activeNav === tab.key;
             const isLit = index === activeTabIndex;
+            const wasLit = index === previousTabIndex;
             return (
               <li key={tab.key} className="min-w-0">
                 <Link
@@ -444,7 +446,25 @@ export function AppShell({
                     animate={{ scale: isActive ? 1.08 : 1, y: isActive ? -1 : 0 }}
                     transition={{ type: 'spring', stiffness: 420, damping: 26 }}
                   >
-                    {isLit ? <FilledTabIcon tab={tab.key} /> : tab.icon}
+                    <span className="relative flex">
+                      <motion.span
+                        className="flex"
+                        initial={{ opacity: wasLit ? 0 : 1 }}
+                        animate={{ opacity: isLit ? 0 : 1 }}
+                        transition={{ duration: still ? 0 : 0.12, delay: still || !isLit ? 0 : 0.22 }}
+                      >
+                        {tab.icon}
+                      </motion.span>
+                      {/* The solid icon rises into the outline, and drains when you leave. */}
+                      <motion.span
+                        className="absolute inset-0 flex"
+                        initial={{ clipPath: wasLit ? 'inset(0% 0 0 0)' : 'inset(100% 0 0 0)' }}
+                        animate={{ clipPath: isLit ? 'inset(0% 0 0 0)' : 'inset(100% 0 0 0)' }}
+                        transition={{ duration: still ? 0 : 0.3, ease: 'easeOut' }}
+                      >
+                        <FilledTabIcon tab={tab.key} />
+                      </motion.span>
+                    </span>
                     {Boolean(unread[tab.key]) && (
                       <span
                         aria-hidden="true"

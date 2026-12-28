@@ -1,3 +1,4 @@
+import { growFromTap } from '@/lib/grow-from-tap';
 import { resourceKind } from '@/lib/library-filters';
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
@@ -489,7 +490,7 @@ export function DashboardView() {
             if (e.target === e.currentTarget) setPreviewFile(null);
           }}
         >
-          <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded w-full max-w-xl p-6 flex flex-col gap-4 shadow-lg">
+          <div ref={growFromTap} className="bg-light-surface-container-lowest border border-light-outline-variant rounded w-full max-w-xl p-6 flex flex-col gap-4 shadow-lg">
             <div className="flex items-start justify-between gap-4 border-b border-light-outline-variant pb-3">
               <div>
                 <h2

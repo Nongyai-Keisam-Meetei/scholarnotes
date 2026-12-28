@@ -1,3 +1,4 @@
+import { growFromTap } from '@/lib/grow-from-tap';
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { Plus, X } from 'lucide-react';
@@ -87,7 +88,7 @@ export function ClassDialog({ day, editing, courses, classes, onSave, onClose }:
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <motion.form
+      <motion.form ref={growFromTap}
         onSubmit={handleSubmit}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}

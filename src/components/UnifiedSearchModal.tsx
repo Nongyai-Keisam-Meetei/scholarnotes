@@ -1,3 +1,4 @@
+import { growFromTap } from '@/lib/grow-from-tap';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
@@ -179,7 +180,7 @@ export function UnifiedSearchModal() {
         if (e.target === e.currentTarget) handleClose();
       }}
     >
-      <motion.div
+      <motion.div ref={growFromTap}
         initial={reduceMotion ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.18 }}

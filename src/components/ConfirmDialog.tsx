@@ -1,3 +1,4 @@
+import { growFromTap } from '@/lib/grow-from-tap';
 import { useEffect } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 
@@ -35,7 +36,7 @@ export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onCance
         if (event.target === event.currentTarget) onCancel();
       }}
     >
-      <div
+      <div ref={growFromTap}
         className="w-full max-w-sm bg-light-surface-container-lowest border border-light-outline-variant rounded p-5 flex flex-col gap-4 shadow-lg">
         <div className="flex flex-col gap-1">
           <h2 id="confirm-title" className="font-headline text-title-lg text-light-on-surface">
