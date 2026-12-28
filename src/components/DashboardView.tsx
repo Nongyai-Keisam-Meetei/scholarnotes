@@ -201,12 +201,15 @@ export function DashboardView() {
               <h2 className="font-headline text-title-lg text-light-on-surface">
                 Today&apos;s schedule
               </h2>
-              <p className="font-body text-body-sm text-light-on-surface-variant">
+              <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant">
                 Log attendance directly as you arrive in class.
               </p>
             </div>
             <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums whitespace-nowrap">
-              {schedule.length} sessions
+              <span className="hidden sm:inline">{schedule.length} sessions</span>
+              <span className="sm:hidden">
+                {schedule.filter((s) => s.attended).length}/{schedule.filter((s) => !s.notHeld).length} attended
+              </span>
             </span>
           </div>
 
@@ -240,12 +243,23 @@ export function DashboardView() {
                     ? () => setAsking({ session, change: session.notHeld ? 'undo' : 'noClass' })
                     : null
                 )}
-                className={`py-3 px-2 -mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 pointer-coarse:select-none [-webkit-touch-callout:none] ${
+                className={`py-3 px-2 -mx-2 grid grid-cols-[4rem_minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 pointer-coarse:select-none [-webkit-touch-callout:none] ${
                   isNext ? 'rounded bg-light-secondary-container/40 ring-1 ring-inset ring-light-secondary' : ''
                 }`}
               >
+                {/* Phones: the times get their own column, so they line up down the list. */}
+                <div
+                  className={`sm:hidden flex flex-col font-mono text-label-sm tabular-nums whitespace-nowrap ${done ? 'opacity-50' : ''}`}
+                >
+                  {session.timeRange.split(' – ').map((time, i) => (
+                    <span key={i} className={i ? 'text-light-on-surface-variant' : 'text-light-on-surface'}>
+                      {time}
+                    </span>
+                  ))}
+                </div>
+
                 <div className={`flex flex-col gap-0.5 min-w-0 ${done ? 'opacity-50' : ''}`}>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+                  <div className="hidden sm:flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
                     <span
                       className={`font-mono text-label-sm px-1.5 py-0.5 rounded-sm shrink-0 ${
                         session.attended
@@ -264,13 +278,28 @@ export function DashboardView() {
                       </span>
                     )}
                   </div>
-                  {session.title !== session.subjectCode && (
-                    <h3 className="font-title text-title-md text-light-on-surface line-clamp-2">
-                      {session.title}
-                    </h3>
-                  )}
+                  {/* On phones the name leads, with the code and room on one quiet line below. */}
+                  <h3
+                    className={`font-title text-title-md text-light-on-surface line-clamp-2 ${
+                      session.title === session.subjectCode ? 'sm:hidden' : ''
+                    }`}
+                  >
+                    {session.title}
+                  </h3>
+                  <p className="sm:hidden flex items-center gap-1.5 min-w-0 font-body text-body-sm text-light-on-surface-variant">
+                    {isNext && (
+                      <span className="shrink-0 font-mono text-label-sm px-1.5 rounded-sm bg-light-secondary text-light-on-secondary">
+                        {upcoming.ongoing ? 'Now' : 'Next'}
+                      </span>
+                    )}
+                    <span className="truncate">
+                      {[session.title === session.subjectCode ? '' : session.subjectCode, session.location]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </p>
                   {(session.location || session.instructor) && (
-                    <p className="font-body text-body-sm text-light-on-surface-variant line-clamp-2">
+                    <p className="hidden sm:block font-body text-body-sm text-light-on-surface-variant line-clamp-2">
                       {[session.location, session.instructor].filter(Boolean).join(' · ')}
                     </p>
                   )}
@@ -278,7 +307,7 @@ export function DashboardView() {
 
                 <div className="flex flex-col items-center gap-1">
                   {session.notHeld ? (
-                    <span className="inline-flex items-center justify-center sm:w-[8.5rem] px-2 py-2.5 sm:py-1.5 rounded-sm border border-dashed border-light-outline-variant font-label text-label-md text-light-on-surface-variant whitespace-nowrap">
+                    <span className="inline-flex items-center justify-center w-11 sm:w-[8.5rem] sm:px-2 sm:py-1.5 text-center sm:rounded-sm sm:border sm:border-dashed border-light-outline-variant font-label text-label-sm sm:text-label-md text-light-on-surface-variant whitespace-nowrap">
                       No class
                     </span>
                   ) : (

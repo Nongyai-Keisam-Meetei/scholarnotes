@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { CheckCircle2, Circle } from 'lucide-react';
+import { Check, CheckCircle2, Circle } from 'lucide-react';
 import { playFeedbackSound } from '@/lib/feedback-sound';
 
 interface AttendanceButtonProps {
@@ -44,17 +44,17 @@ export function AttendanceButton({ attended, onToggle, onUnmarkRequest }: Attend
       whileTap={{ scale: 0.93 }}
       animate={celebrate ? { scale: [1, 1.08, 1] } : { scale: 1 }}
       transition={{ duration: 0.35, ease: [0.2, 0, 0, 1] }}
-      className={`relative inline-flex items-center justify-center gap-1.5 w-10 h-10 sm:w-[8.5rem] sm:h-auto sm:px-2 sm:py-1.5 rounded-sm border border-light-outline-variant text-label-md shrink-0 whitespace-nowrap transition-colors duration-150 ${
+      className={`relative inline-flex items-center justify-center gap-1.5 w-11 h-11 sm:w-[8.5rem] sm:h-auto sm:px-2 sm:py-1.5 rounded-full sm:rounded-sm border sm:border-light-outline-variant text-label-md shrink-0 whitespace-nowrap transition-colors duration-150 ${
         attended
-          ? 'bg-light-secondary-container text-light-secondary font-mono'
-          : 'bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low font-label'
+          ? 'border-light-secondary bg-light-secondary text-light-on-secondary sm:bg-light-secondary-container sm:text-light-secondary font-mono'
+          : 'border-light-outline bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low font-label'
       }`}
     >
       {celebrate && (
         <motion.span
           aria-hidden="true"
           data-testid="attendance-ripple"
-          className="absolute inset-0 rounded-sm border-2 border-light-secondary pointer-events-none"
+          className="absolute inset-0 rounded-full sm:rounded-sm border-2 border-light-secondary pointer-events-none"
           initial={{ opacity: 0.6, scale: 1 }}
           animate={{ opacity: 0, scale: 1.35 }}
           transition={{ duration: 0.6, ease: 'easeOut' }}
@@ -69,13 +69,15 @@ export function AttendanceButton({ attended, onToggle, onUnmarkRequest }: Attend
             animate={{ scale: 1, rotate: 0 }}
             transition={{ type: 'spring', stiffness: 500, damping: 18 }}
           >
-            <CheckCircle2 className="w-5 h-5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+            <Check className="w-5 h-5 sm:hidden" strokeWidth={3} aria-hidden="true" />
+            <CheckCircle2 className="hidden sm:block w-4 h-4 shrink-0" aria-hidden="true" />
           </motion.span>
           <span className="hidden sm:inline">Attended</span>
         </>
       ) : (
         <>
-          <Circle className="w-5 h-5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+          <Check className="w-5 h-5 sm:hidden opacity-30" aria-hidden="true" />
+          <Circle className="hidden sm:block w-4 h-4 shrink-0" aria-hidden="true" />
           <span className="hidden sm:inline">Mark attended</span>
         </>
       )}
