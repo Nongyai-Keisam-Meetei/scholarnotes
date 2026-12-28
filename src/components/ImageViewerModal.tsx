@@ -15,9 +15,9 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { downloadSharedZip, fetchSharedFileBlob, imagesOf } from '@/lib/drive-client';
+import { downloadSharedZip, fetchSharedFileBlob, imagesOf, loadPreviewBlob } from '@/lib/drive-client';
 import { mimeFor } from '@/lib/drive-files';
-import { loadImage } from '@/lib/image-cache';
+import { hasSavedImage, loadImage } from '@/lib/image-cache';
 import type { ResourceItem } from '@/lib/scholar-data';
 import { useScholar } from './ScholarProvider';
 
@@ -37,6 +37,8 @@ export function ImageViewerModal({ item, onClose }: ImageViewerModalProps) {
   const { showToast } = useScholar();
   const [index, setIndex] = useState(0);
   const [src, setSrc] = useState<string | null>(null);
+  // Shown while the full image (`src`) is still downloading.
+  const [preview, setPreview] = useState<string | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [zoom, setZoom] = useState(1);
   const [zipping, setZipping] = useState(false);
@@ -83,17 +85,29 @@ export function ImageViewerModal({ item, onClose }: ImageViewerModalProps) {
     };
 
     const cachedNow = cache.get(index);
+    let previewUrl: string | null = null;
+    let fullShown = Boolean(cachedNow);
+    setPreview(null);
     if (cachedNow) {
       setSrc(cachedNow);
       setStatus('ready');
     } else {
       setSrc(null);
       setStatus('loading');
+      void hasSavedImage(currentId).then(async (saved) => {
+        if (saved || cancelled) return;
+        const blob = await loadPreviewBlob(currentId).catch(() => null);
+        if (!blob || cancelled || fullShown) return;
+        previewUrl = URL.createObjectURL(blob);
+        setPreview(previewUrl);
+        setStatus('ready');
+      });
     }
 
     load(index, currentId, currentName)
       .then((url) => {
         if (cancelled || !url) return;
+        fullShown = true;
         setSrc(url);
         setStatus('ready');
         // Fetch the next image quietly so "next" feels instant.
@@ -102,10 +116,12 @@ export function ImageViewerModal({ item, onClose }: ImageViewerModalProps) {
       })
       .catch((error) => {
         console.error(error);
-        if (!cancelled) setStatus('error');
+        // A preview already on screen stays there.
+        if (!cancelled && !previewUrl) setStatus('error');
       });
     return () => {
       cancelled = true;
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemId, index, currentId, currentName]);
@@ -237,12 +253,12 @@ export function ImageViewerModal({ item, onClose }: ImageViewerModalProps) {
                 Couldn&apos;t load this image. It may have been deleted.
               </div>
             )}
-            {status === 'ready' && src && (
+            {status === 'ready' && (src ?? preview) && (
               <div
                 className={`min-h-full flex ${zoom === 1 ? 'h-full items-center justify-center p-3' : 'p-3'}`}
               >
                 <img
-                  src={src}
+                  src={src ?? preview ?? undefined}
                   alt={currentName ?? item?.title ?? 'Shared image'}
                   draggable={false}
                   onDoubleClick={() => setZoom((z) => (z === 1 ? 2 : 1))}

@@ -12,6 +12,8 @@ import {
   Pencil,
   Search,
   Trash2,
+  FolderOpen,
+  SearchX,
 } from 'lucide-react';
 import { AppShell } from './AppShell';
 import { useOpenItem } from '@/lib/use-open-item';
@@ -30,6 +32,7 @@ import { isImageFile, isPdfFile } from '@/lib/drive-files';
 import { FileTypeLogo } from './FileTypeLogo';
 import { ImagePreview, firstImageOf } from './ImagePreview';
 import { ImageViewerModal } from './ImageViewerModal';
+import { EmptyState } from './EmptyState';
 import { RenameNoteModal } from './RenameNoteModal';
 import { LazyUploadModal } from './LazyUploadModal';
 import { ResourceItem, SubjectCode, triggerFileDownload } from '@/lib/scholar-data';
@@ -155,6 +158,9 @@ export function SubjectNotesView() {
 
   const inSubject = (item: ResourceItem) =>
     activeSubject === 'all' || item.subject === activeSubject;
+
+  // Nothing has been shared here at all, as opposed to the filters hiding it.
+  const nothingAdded = !resources.some(inSubject);
 
   const previewItem = useMemo(() => {
     const exact = resources.find((r) => r.id === selectedId);
@@ -286,6 +292,7 @@ export function SubjectNotesView() {
       </header>
 
       {/* Search and filters, above the subject cards */}
+      {resources.length > 0 && (
       <section aria-label="Search and filters">
         <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-4 flex flex-col gap-4 shrink-0">
           <div className="flex items-center gap-2">
@@ -405,6 +412,7 @@ export function SubjectNotesView() {
           </div>
         </div>
       </section>
+      )}
 
       {/* Subject picker: a swipeable strip on phones, wrapping chips on larger screens */}
       <section aria-label="Subjects" className="flex flex-col gap-3">
@@ -479,7 +487,7 @@ export function SubjectNotesView() {
         {/* Pane 2: Subject Materials List */}
         <section
           aria-label="Subject materials"
-          className="lg:col-span-7 flex flex-col gap-4 min-w-0"
+          className={`${nothingAdded ? 'lg:col-span-12' : 'lg:col-span-7'} flex flex-col gap-4 min-w-0`}
         >
           {/* Resource Cards */}
           {filteredResources.length > 0 ? (
@@ -665,28 +673,24 @@ export function SubjectNotesView() {
                 );
               })}
             </div>
+          ) : nothingAdded ? (
+            <EmptyState
+              icon={FolderOpen}
+              title={activeSubject === 'all' ? 'No notes yet' : `No notes for ${activeSubject} yet`}
+              body="Class notes, PYQs, slides and links shared by you or your classmates will appear here."
+              action={{ label: 'Upload material', icon: FileUp, onClick: () => setUploadOpen(true) }}
+            />
           ) : (
-            <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded p-8 text-center flex flex-col items-center justify-center gap-3">
-              <p className="font-title text-title-md text-light-on-surface">
-                No matching files in{' '}
-                {activeSubject === 'all' ? 'the library' : activeSubject}
-              </p>
-              <p className="font-body text-body-sm text-light-on-surface-variant">
-                Try changing the filters or upload a new document to share with your
-                class.
-              </p>
-              <button
-                type="button"
-                onClick={() => setUploadOpen(true)}
-                className="px-4 py-2 rounded bg-light-secondary text-light-on-secondary font-label text-label-md hover:opacity-90"
-              >
-                Upload material
-              </button>
-            </div>
+            <EmptyState
+              icon={SearchX}
+              title="No matching files"
+              body="Nothing fits your search or filters."
+              action={{ label: 'Show all files', onClick: clearFilters }}
+            />
           )}
         </section>
 
-        {/* Pane 3: Inline Document Previewer */}
+        {!nothingAdded && (
         <section
           aria-label="Document preview"
           ref={previewRef}
@@ -773,6 +777,7 @@ export function SubjectNotesView() {
             </div>
           )}
         </section>
+        )}
       </div>
 
       {/* Phones and tablets: upload floats above the Profile tab */}

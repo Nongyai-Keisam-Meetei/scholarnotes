@@ -14,6 +14,9 @@ import {
   mimeFor,
 } from './drive-files';
 
+/** Longest side of a preview, in pixels: sharp enough to read notes on a phone. */
+const PREVIEW_SIDE = 1200;
+
 const fields = z.object({
   subject: z.string().min(1).max(40),
   category: z.enum(['notes', 'pyq', 'slides', 'books', 'misc']),
@@ -202,15 +205,35 @@ export const downloadNote = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }) => {
     const { driveFileInfo, driveDownload } = await import('./drive.server');
-    const info = await driveFileInfo(data.fileId);
+    // Looked up and downloaded at the same time, to save a round trip to Drive. Nothing is sent
+    // back until the lookup shows the file is ours.
+    const [info, bytes] = await Promise.all([
+      driveFileInfo(data.fileId),
+      driveDownload(data.fileId, data.start, data.start + DOWNLOAD_CHUNK_BYTES - 1).catch(
+        (error: unknown) => ({ error })
+      ),
+    ]);
     if (!info?.ours || data.start >= info.size) return new Response('File not found', { status: 404 });
-    const end = Math.min(data.start + DOWNLOAD_CHUNK_BYTES, info.size) - 1;
-    return new Response(await driveDownload(data.fileId, data.start, end), {
+    if ('error' in bytes) throw bytes.error;
+    return new Response(bytes, {
       headers: {
         'content-type': 'application/octet-stream',
         'cache-control': 'private, no-store',
         'x-file-size': String(info.size),
       },
+    });
+  });
+
+/** A smaller copy of a shared image, which shows much sooner than the full one. */
+export const previewImage = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ fileId: z.string().regex(/^[\w-]+$/) }).parse(data))
+  .handler(async ({ data }) => {
+    const { driveThumbnail } = await import('./drive.server');
+    const thumbnail = await driveThumbnail(data.fileId, PREVIEW_SIDE);
+    if (!thumbnail) return new Response('No preview', { status: 404 });
+    return new Response(thumbnail.bytes, {
+      headers: { 'content-type': thumbnail.type, 'cache-control': 'private, no-store' },
     });
   });
 

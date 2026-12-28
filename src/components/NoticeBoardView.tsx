@@ -1,19 +1,21 @@
 import { AnimatePresence } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearch } from '@tanstack/react-router';
-import { BellPlus, Check, Pencil, Search, Trash2, X } from 'lucide-react';
+import { BellPlus, Check, Megaphone, Pencil, Search, Trash2, X } from 'lucide-react';
 import { AppShell } from './AppShell';
 import { useOpenItem } from '@/lib/use-open-item';
 import { ReportButton } from './ReportButton';
 import { useLongPress } from '@/lib/use-long-press';
+import { EmptyState } from './EmptyState';
 import { ConfirmDialog } from './ConfirmDialog';
 import { useScholar } from './ScholarProvider';
 import {
   NoticeCategory,
   NoticeItem,
-  RADAR_ITEMS,
   SubjectCode,
 } from '@/lib/scholar-data';
+import { dateKey } from '@/lib/dates';
+import { radarItems } from '@/lib/radar';
 
 type NoticeFilter = 'all' | NoticeCategory;
 
@@ -73,6 +75,8 @@ export function NoticeBoardView() {
     if (filter === 'all') return notices;
     return notices.filter((n) => n.category === filter);
   }, [notices, filter]);
+
+  const radar = radarItems(notices, dateKey(new Date()));
 
   const tabs: { key: NoticeFilter; label: string }[] = [
     { key: 'all', label: 'All Notices' },
@@ -173,6 +177,7 @@ export function NoticeBoardView() {
       </header>
 
       {/* Filter Tabs */}
+      {notices.length > 0 && (
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-light-outline-variant pb-3">
         <div
           role="tablist"
@@ -205,13 +210,30 @@ export function NoticeBoardView() {
         </span>
       </div>
 
+      )}
+
       {/* Main 2-Column Notice Feed + Exam Countdown Rail */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Notice Cards */}
         <section
           aria-label="Posted notices"
-          className="lg:col-span-8 flex flex-col gap-4"
+          className={`${notices.length ? 'lg:col-span-8' : 'lg:col-span-12'} flex flex-col gap-4`}
         >
+          {notices.length === 0 ? (
+            <EmptyState
+              icon={Megaphone}
+              title="No notices yet"
+              body="Exam dates, deadlines and department updates posted by you or your classmates will appear here."
+              action={{ label: 'Post notice', icon: BellPlus, onClick: openNewNotice }}
+            />
+          ) : visibleNotices.length === 0 ? (
+            <EmptyState
+              icon={Megaphone}
+              title="Nothing in this category"
+              body="There are notices under other categories."
+              action={{ label: 'Show all notices', onClick: () => setFilter('all') }}
+            />
+          ) : null}
           {visibleNotices.map((notice) => {
             const catBadgeClass =
               notice.category === 'exam'
@@ -395,6 +417,7 @@ export function NoticeBoardView() {
         </section>
 
         {/* Right: Exam & Deadline Countdown Rail */}
+        {notices.length > 0 && (
         <aside
           aria-label="Upcoming exam and deadline countdown"
           className="lg:col-span-4 bg-light-surface-container-lowest border border-light-outline-variant rounded p-6 flex flex-col gap-5"
@@ -409,7 +432,12 @@ export function NoticeBoardView() {
           </div>
 
           <div className="flex flex-col divide-y divide-light-outline-variant">
-            {RADAR_ITEMS.map((item) => {
+            {radar.length === 0 && (
+              <p className="font-body text-body-sm text-light-on-surface-variant">
+                No upcoming exams or deadlines. Add a date to an exam or deadline notice to see it here.
+              </p>
+            )}
+            {radar.map((item) => {
               const chipClass =
                 item.tone === 'error'
                   ? 'bg-light-error-container text-light-on-error-container'
@@ -441,6 +469,7 @@ export function NoticeBoardView() {
             })}
           </div>
         </aside>
+        )}
       </div>
 
       {/* Post Notice Modal */}

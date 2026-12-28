@@ -1,4 +1,5 @@
-import { downloadNote } from './drive.functions';
+import { downloadNote, previewImage } from './drive.functions';
+import { loadImage } from './image-cache';
 import { trackDownload } from './download-progress';
 import { DOWNLOAD_CHUNK_BYTES, canOpenInBrowser, isPdfFile, mimeFor } from './drive-files';
 import type { SharedImage } from './scholar-data';
@@ -41,6 +42,15 @@ export async function fetchSharedFileBlob(
   };
   await Promise.all([worker(), worker(), worker()]);
   return new Blob(parts, { type });
+}
+
+/** The preview of a shared image, saved on the device like full images are. */
+export function loadPreviewBlob(fileId: string): Promise<Blob> {
+  return loadImage(`${fileId}.preview`, 'image/jpeg', async () => {
+    const res: unknown = await previewImage({ data: { fileId } });
+    if (!(res instanceof Response) || !res.ok) throw new Error('No preview for that image.');
+    return res.blob();
+  });
 }
 
 /**

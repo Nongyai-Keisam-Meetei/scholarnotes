@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ImageOff } from 'lucide-react';
-import { fetchSharedFileBlob, imagesOf } from '@/lib/drive-client';
+import { fetchSharedFileBlob, imagesOf, loadPreviewBlob } from '@/lib/drive-client';
 import { isImageFile, mimeFor } from '@/lib/drive-files';
 import { hasSavedImage, loadImage } from '@/lib/image-cache';
 import type { ResourceItem, SharedImage } from '@/lib/scholar-data';
@@ -53,31 +53,37 @@ export function ImagePreview({ item, onOpen }: ImagePreviewProps) {
     setStatus('loading');
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const load = () =>
-      loadImage(fileId, mimeFor(fileName) ?? 'image/png', () =>
-        fetchSharedFileBlob(
-          { driveFileId: fileId, fileName },
-          mimeFor(fileName) ?? 'image/png',
-          controller.signal
-        )
-      )
-        .then((blob) => {
-          if (controller.signal.aborted) return;
-          const url = URL.createObjectURL(blob);
-          remember(fileId, url);
-          setSrc(url);
-          setStatus('ready');
-        })
-        .catch((error) => {
-          if (controller.signal.aborted) return;
-          console.error(error);
-          setStatus('error');
-        });
+    const type = mimeFor(fileName) ?? 'image/png';
+    const loadFull = () =>
+      loadImage(fileId, type, () =>
+        fetchSharedFileBlob({ driveFileId: fileId, fileName }, type, controller.signal)
+      );
+    const load = async () => {
+      try {
+        // A full image already on the device is used as it is. Otherwise the small preview is
+        // enough here, with the full image as the fallback when Drive has no preview.
+        const blob = (await hasSavedImage(fileId))
+          ? await loadFull()
+          : await loadPreviewBlob(fileId).catch(() => {
+              controller.signal.throwIfAborted();
+              return loadFull();
+            });
+        if (controller.signal.aborted) return;
+        const url = URL.createObjectURL(blob);
+        remember(fileId, url);
+        setSrc(url);
+        setStatus('ready');
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        console.error(error);
+        setStatus('error');
+      }
+    };
     // Saved images show at once. Otherwise wait a moment, so clicking quickly through the
     // cards doesn't download every image.
-    void hasSavedImage(fileId).then((saved) => {
+    void Promise.all([hasSavedImage(fileId), hasSavedImage(`${fileId}.preview`)]).then((saved) => {
       if (controller.signal.aborted) return;
-      timer = setTimeout(load, saved ? 0 : 250);
+      timer = setTimeout(load, saved.some(Boolean) ? 0 : 250);
     });
     return () => {
       clearTimeout(timer);

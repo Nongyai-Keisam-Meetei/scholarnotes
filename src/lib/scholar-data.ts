@@ -192,8 +192,6 @@ export const INITIAL_RECENT_FILES: RecentFile[] = [];
 
 export const INITIAL_NOTICES: NoticeItem[] = [];
 
-export const RADAR_ITEMS: RadarItem[] = [];
-
 export const INITIAL_CALENDAR_EVENTS: CalendarEvent[] = [];
 
 export const INITIAL_CHECKLIST: ChecklistItem[] = [];

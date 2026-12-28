@@ -100,6 +100,27 @@ export async function driveDownload(id: string, start: number, end: number): Pro
   return res.arrayBuffer();
 }
 
+/**
+ * A smaller copy of an image, made by Drive, at most `side` pixels long. Null if the file isn't
+ * one of ours, or Drive hasn't made a thumbnail for it.
+ */
+export async function driveThumbnail(id: string, side: number) {
+  if (!/^[\w-]+$/.test(id)) return null;
+  const res = await fetch(`${FILES}/${id}?fields=thumbnailLink,trashed,appProperties`, { headers: await auth() });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Drive lookup failed (${res.status}): ${await res.text()}`);
+  const body = (await res.json()) as { thumbnailLink?: string; trashed?: boolean; appProperties?: { app?: string } };
+  if (body.trashed || body.appProperties?.app !== APP_TAG || !body.thumbnailLink) return null;
+  // The link ends in its size, such as "=s220".
+  const url = new URL(body.thumbnailLink.replace(/=s\d+$/, `=s${side}`));
+  // Our token goes with this request, so only ever send it to Google.
+  if (url.protocol !== 'https:' || !/\.(googleusercontent|google)\.com$/.test(url.hostname)) return null;
+  const image = await fetch(url, { headers: await auth() });
+  const type = image.headers.get('content-type') ?? '';
+  if (!image.ok || !type.startsWith('image/')) return null;
+  return { bytes: await image.arrayBuffer(), type };
+}
+
 export async function driveDelete(id: string): Promise<void> {
   const res = await fetch(`${FILES}/${id}`, { method: 'DELETE', headers: await auth() });
   if (!res.ok && res.status !== 404) throw new Error(`Drive delete failed (${res.status}): ${await res.text()}`);

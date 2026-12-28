@@ -2,7 +2,7 @@
 // The browser's Cache API lists entries oldest first, and storing one again moves it to the end.
 
 const CACHE_NAME = 'scholar-images';
-export const MAX_SAVED_IMAGES = 100;
+export const MAX_SAVED_IMAGES = 200;
 
 const keyFor = (fileId: string) => `/__saved-images/${encodeURIComponent(fileId)}`;
 
