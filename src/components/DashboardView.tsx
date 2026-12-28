@@ -1,5 +1,6 @@
 import { resourceKind } from '@/lib/library-filters';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import {
   Download,
@@ -11,6 +12,7 @@ import {
 import { AppShell } from './AppShell';
 import { AttendanceButton } from './AttendanceButton';
 import { AttendanceChart } from './AttendanceChart';
+import { ConfirmDialog } from './ConfirmDialog';
 import { ImageViewerModal } from './ImageViewerModal';
 import { useScholar } from './ScholarProvider';
 import { LazyUploadModal } from './LazyUploadModal';
@@ -18,7 +20,11 @@ import {
   RecentFile,
   ResourceItem,
   triggerFileDownload,
+  ScheduleSession,
 } from '@/lib/scholar-data';
+import { nextSession } from '@/lib/next-class';
+import { playFeedbackSound } from '@/lib/feedback-sound';
+import { useLongPress } from '@/lib/use-long-press';
 import { normalizeCode } from '@/lib/weekly-schedule';
 import { downloadSharedZip, getSharedFile, isImageSet, openInDrive } from '@/lib/drive-client';
 import { isImageFile, isPdfFile } from '@/lib/drive-files';
@@ -43,6 +49,30 @@ export function DashboardView() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [previewFile, setPreviewFile] = useState<RecentFile | null>(null);
   const [viewingImage, setViewingImage] = useState<ResourceItem | null>(null);
+
+  // The clock, checked twice a minute so the highlight moves on as classes end.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const upcoming = nextSession(schedule, now);
+  const longPress = useLongPress();
+  // The change waiting for a yes.
+  const [asking, setAsking] = useState<{ session: ScheduleSession; change: 'unmark' | 'noClass' | 'undo' } | null>(
+    null
+  );
+
+  const confirmChange = () => {
+    if (!asking) return;
+    if (asking.change === 'unmark') {
+      playFeedbackSound('off');
+      toggleAttendance(asking.session.id);
+    } else {
+      toggleClassNotHeld(asking.session.id);
+    }
+    setAsking(null);
+  };
 
   // Each recent entry next to the library note it opens. Entries whose note was deleted are left out.
   const recentRows = useMemo(
@@ -196,12 +226,25 @@ export function DashboardView() {
                 )}
               </p>
             )}
-            {schedule.map((session) => (
+            {schedule.map((session) => {
+              // Only timetable classes can be marked as not held.
+              const fromTimetable = session.id.includes('|');
+              const isNext = upcoming?.session.id === session.id;
+              const done = session.attended || session.notHeld;
+              return (
               <div
                 key={session.id}
-                className="py-3 first:pt-0 last:pb-0 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3"
+                aria-current={isNext ? 'true' : undefined}
+                {...longPress(
+                  fromTimetable
+                    ? () => setAsking({ session, change: session.notHeld ? 'undo' : 'noClass' })
+                    : null
+                )}
+                className={`py-3 px-2 -mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 pointer-coarse:select-none [-webkit-touch-callout:none] ${
+                  isNext ? 'rounded bg-light-secondary-container/40 ring-1 ring-inset ring-light-secondary' : ''
+                }`}
               >
-                <div className="flex flex-col gap-0.5 min-w-0">
+                <div className={`flex flex-col gap-0.5 min-w-0 ${done ? 'opacity-50' : ''}`}>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
                     <span
                       className={`font-mono text-label-sm px-1.5 py-0.5 rounded-sm shrink-0 ${
@@ -215,6 +258,11 @@ export function DashboardView() {
                     <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums whitespace-nowrap">
                       {session.timeRange}
                     </span>
+                    {isNext && (
+                      <span className="font-mono text-label-sm px-1.5 py-0.5 rounded-sm bg-light-secondary text-light-on-secondary whitespace-nowrap">
+                        {upcoming.ongoing ? 'Now' : 'Next'}
+                      </span>
+                    )}
                   </div>
                   {session.title !== session.subjectCode && (
                     <h3 className="font-title text-title-md text-light-on-surface line-clamp-2">
@@ -237,34 +285,39 @@ export function DashboardView() {
                     <AttendanceButton
                       attended={session.attended}
                       onToggle={() => toggleAttendance(session.id)}
+                      onUnmarkRequest={() => setAsking({ session, change: 'unmark' })}
                     />
                   )}
-                  {/* Only timetable classes can be marked, and it is rarely needed: a small text link. */}
-                  {session.id.includes('|') && (
+                  {/* Phones hold the card instead; the button stays there for screen readers. */}
+                  {fromTimetable && (
                     <button
                       type="button"
-                      onClick={() => toggleClassNotHeld(session.id)}
+                      onClick={() =>
+                        // Removing a mark that was made is worth a second look.
+                        session.attended
+                          ? setAsking({ session, change: 'noClass' })
+                          : toggleClassNotHeld(session.id)
+                      }
                       aria-label={
                         session.notHeld
                           ? `Undo: ${session.subjectCode} did happen today`
                           : `${session.subjectCode} class did not happen today`
                       }
-                      className="px-1 py-0.5 font-body text-[0.6875rem] leading-tight text-light-on-surface-variant opacity-75 hover:opacity-100 underline underline-offset-2 whitespace-nowrap"
+                      className="max-sm:sr-only px-1 py-0.5 font-body text-[0.6875rem] leading-tight text-light-on-surface-variant opacity-75 hover:opacity-100 underline underline-offset-2 whitespace-nowrap"
                     >
-                      {session.notHeld ? (
-                        'Undo'
-                      ) : (
-                        <>
-                          <span className="sm:hidden">No class?</span>
-                          <span className="hidden sm:inline">Class didn&apos;t happen</span>
-                        </>
-                      )}
+                      {session.notHeld ? 'Undo' : "Class didn't happen"}
                     </button>
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
+          {schedule.some((s) => s.id.includes('|')) && (
+            <p className="sm:hidden font-body text-body-sm text-light-on-surface-variant text-center">
+              Touch and hold a class if it didn&apos;t happen.
+            </p>
+          )}
         </section>
 
         {/* Right: Recently Opened Files (Compact List) */}
@@ -343,6 +396,32 @@ export function DashboardView() {
         </div>
         {trackerRows.length > 0 && <AttendanceChart rows={trackerRows} />}
       </section>
+
+      <AnimatePresence>
+        {asking && (
+          <ConfirmDialog
+            title={
+              asking.change === 'unmark'
+                ? 'Unmark attendance?'
+                : asking.change === 'noClass'
+                  ? "Class didn't happen?"
+                  : 'Class did happen?'
+            }
+            message={
+              asking.change === 'unmark'
+                ? `${asking.session.subjectCode} (${asking.session.timeRange}) will no longer count as attended.`
+                : asking.change === 'noClass'
+                  ? `${asking.session.subjectCode} (${asking.session.timeRange}) won't count towards your attendance today.${asking.session.attended ? ' Your attended mark will be removed.' : ''}`
+                  : `${asking.session.subjectCode} (${asking.session.timeRange}) will count towards your attendance again.`
+            }
+            confirmLabel={
+              asking.change === 'unmark' ? 'Unmark' : asking.change === 'noClass' ? 'No class' : 'Undo'
+            }
+            onConfirm={confirmChange}
+            onCancel={() => setAsking(null)}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Upload Modal */}
       <LazyUploadModal

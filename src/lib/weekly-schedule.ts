@@ -111,6 +111,7 @@ export function sessionsForDate(
       return {
         id,
         time: c.start,
+        end: c.end,
         timeRange: formatTimeRange(c.start, c.end),
         subjectCode: c.title,
         title: unique(matched.map((m) => m.name)).join(' / ') || c.title,

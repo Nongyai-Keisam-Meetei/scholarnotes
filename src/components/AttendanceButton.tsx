@@ -6,10 +6,12 @@ import { playFeedbackSound } from '@/lib/feedback-sound';
 interface AttendanceButtonProps {
   attended: boolean;
   onToggle: () => void;
+  /** When given, tapping "Attended" asks through this instead of unmarking at once. */
+  onUnmarkRequest?: () => void;
 }
 
 /** "Mark attended" button with a pop, a ripple and a soft sound when tapped. */
-export function AttendanceButton({ attended, onToggle }: AttendanceButtonProps) {
+export function AttendanceButton({ attended, onToggle, onUnmarkRequest }: AttendanceButtonProps) {
   // Only animate after a tap, never for sessions already marked when the page opens.
   const [celebrate, setCelebrate] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -22,6 +24,7 @@ export function AttendanceButton({ attended, onToggle }: AttendanceButtonProps) 
   );
 
   const handleClick = () => {
+    if (attended && onUnmarkRequest) return onUnmarkRequest();
     const next = !attended;
     playFeedbackSound(next ? 'on' : 'off');
     onToggle();

@@ -29,6 +29,8 @@ export interface Subject {
 export interface ScheduleSession {
   id: string;
   time: string;
+  /** When the class ends, 24-hour HH:MM. */
+  end?: string;
   timeRange: string;
   /** The subject's code, or for a weekly-timetable class the label the student typed. */
   subjectCode: string;
