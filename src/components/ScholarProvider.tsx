@@ -131,13 +131,13 @@ interface ScholarContextValue {
     subject: SubjectCode;
     category: ResourceCategory;
     title: string;
+    topic?: string;
     onProgress?: (progress: UploadProgress) => void;
   }) => Promise<string | null>;
   shareLink: (input: { url: string; subject: SubjectCode; title: string; topic?: string }) => Promise<string | null>;
   isAdmin: boolean;
   /** Grade points and ticked syllabus topics, private to the student. */
   study: StudyRecord;
-  setGrade: (key: string, grade: number | null) => void;
   toggleTopic: (key: string) => void;
   reportContent: (kind: 'note' | 'notice', id: string) => Promise<void>;
   setWeeklyClasses: (classes: WeeklyClass[]) => void;
@@ -261,14 +261,6 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   // Whose shared notes and notices have arrived from the server.
   const [sharedLoadedFor, setSharedLoadedFor] = useState<string | null>(null);
   const [study, setStudy] = useState<StudyRecord>(EMPTY_STUDY);
-  const setGrade = useCallback((key: string, grade: number | null) => {
-    setStudy((prev) => {
-      const grades = { ...prev.grades };
-      if (grade === null) delete grades[key];
-      else grades[key] = grade;
-      return { ...prev, grades };
-    });
-  }, []);
   const toggleTopic = useCallback((key: string) => {
     setStudy((prev) => {
       const topicsDone = { ...prev.topicsDone };
@@ -1528,7 +1520,6 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       shareLink,
       isAdmin,
       study,
-      setGrade,
       toggleTopic,
       reportContent,
       deleteResource,
@@ -1586,7 +1577,6 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       shareLink,
       isAdmin,
       study,
-      setGrade,
       toggleTopic,
       reportContent,
       deleteResource,

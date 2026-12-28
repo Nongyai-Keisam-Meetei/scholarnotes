@@ -11,12 +11,15 @@ import {
   LayoutDashboard,
   LogOut,
   Megaphone,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   UserRound,
 } from 'lucide-react';
 import { useMemo, useEffect } from 'react';
 import { useScholar } from './ScholarProvider';
 import { useUnread } from '@/lib/unread';
+import { useSidebarCollapsed } from '@/lib/sidebar';
 import { SubjectIcon } from './SubjectIcon';
 import { UnifiedSearchModal } from './UnifiedSearchModal';
 
@@ -43,6 +46,8 @@ export function AppShell({
   showSidebarWidgets = true,
 }: AppShellProps) {
   const navigate = useNavigate();
+  const [collapsed, toggleCollapsed] = useSidebarCollapsed();
+  const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
   const {
     subjects,
     getSubjectFileCount,
@@ -169,11 +174,16 @@ export function AppShell({
       </header>
 
       {/* Persistent Side Navigation (desktop) */}
-      <aside className="hidden lg:flex lg:sticky lg:top-0 lg:self-start w-60 shrink-0 h-screen bg-light-surface-container-low border-r border-light-outline-variant flex-col p-5 gap-4">
+      <aside
+        className={`hidden lg:flex lg:sticky lg:top-0 lg:self-start shrink-0 h-screen bg-light-surface-container-low border-r border-light-outline-variant flex-col gap-4 transition-[width,padding] duration-200 motion-reduce:transition-none ${
+          collapsed ? 'w-18 px-3 py-5' : 'w-68 p-5'
+        }`}
+      >
+        <div className={`flex shrink-0 items-center gap-2 ${collapsed ? 'flex-col' : 'justify-between'}`}>
           {/* Brand Mark */}
-          <Link to="/" className="flex shrink-0 items-center gap-3 group">
-            <Logo className="w-9 h-9" />
-            <div className="min-w-0">
+          <Link to="/" aria-label="Scholar Notes home" className="flex min-w-0 items-center gap-3 group">
+            <Logo className="w-9 h-9 shrink-0" />
+            <div className={collapsed ? 'hidden' : 'min-w-0'}>
               <div className="font-headline text-title-md text-light-on-surface leading-tight">
                 Scholar Notes
               </div>
@@ -182,6 +192,21 @@ export function AppShell({
               </div>
             </div>
           </Link>
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label={toggleLabel}
+            aria-expanded={!collapsed}
+            title={toggleLabel}
+            className="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface shrink-0"
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="w-[18px] h-[18px]" aria-hidden="true" />
+            ) : (
+              <PanelLeftClose className="w-[18px] h-[18px]" aria-hidden="true" />
+            )}
+          </button>
+        </div>
 
         {/* Only this middle part scrolls when the window is short. */}
         <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin flex flex-col gap-6">
@@ -197,14 +222,15 @@ export function AppShell({
                   key={item.key}
                   to={item.href}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded transition-colors duration-100 whitespace-nowrap shrink-0 ${
+                  title={collapsed ? item.label : undefined}
+                  className={`flex items-center gap-3 ${collapsed ? 'justify-center' : ''} px-3 py-2.5 rounded transition-colors duration-100 whitespace-nowrap shrink-0 ${
                     isActive
                       ? 'bg-light-secondary text-light-on-secondary'
                       : 'text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface'
                   }`}
                 >
                   {item.icon}
-                  <span className="font-label text-label-lg whitespace-nowrap">
+                  <span className={collapsed ? 'sr-only' : 'font-label text-label-lg whitespace-nowrap'}>
                     {item.label}
                   </span>
                 </Link>
@@ -213,18 +239,19 @@ export function AppShell({
             <Link
               to="/syllabus"
               aria-current={activeNav === 'syllabus' ? 'page' : undefined}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded transition-colors duration-100 whitespace-nowrap shrink-0 ${
+              title={collapsed ? 'Syllabus' : undefined}
+              className={`flex items-center gap-3 ${collapsed ? 'justify-center' : ''} px-3 py-2.5 rounded transition-colors duration-100 whitespace-nowrap shrink-0 ${
                 activeNav === 'syllabus'
                   ? 'bg-light-secondary text-light-on-secondary'
                   : 'text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface'
               }`}
             >
               <BookOpen className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
-              <span className="font-label text-label-lg">Syllabus</span>
+              <span className={collapsed ? 'sr-only' : 'font-label text-label-lg'}>Syllabus</span>
             </Link>
           </nav>
 
-          {showSidebarWidgets && (
+          {showSidebarWidgets && !collapsed && (
             <>
               {/* Subjects from the weekly timetable */}
               <div className="hidden lg:flex shrink-0 flex-col gap-2 pt-4 border-t border-light-outline-variant">
@@ -284,7 +311,32 @@ export function AppShell({
 
           {/* Profile, pinned to the bottom so it is always in view */}
           <div className="shrink-0 pt-4 border-t border-light-outline-variant flex flex-col gap-3">
-            {activeNav === 'profile' ? (
+            {collapsed ? (
+              <div className="flex flex-col items-center gap-2">
+                <Link
+                  to="/profile"
+                  aria-current={activeNav === 'profile' ? 'page' : undefined}
+                  aria-label={`Profile: ${displayName}`}
+                  title={displayName}
+                  className={`w-9 h-9 text-label-md font-label rounded-full flex items-center justify-center bg-light-secondary-container text-light-on-secondary-container border ${
+                    activeNav === 'profile' ? 'border-light-secondary' : 'border-light-outline-variant'
+                  }`}
+                >
+                  {initials}
+                </Link>
+                {activeNav !== 'profile' && (
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    aria-label="Sign out"
+                    title="Sign out"
+                    className="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
+                  >
+                    <LogOut className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            ) : activeNav === 'profile' ? (
               <Link
                 to="/profile"
                 aria-current="page"
@@ -344,9 +396,10 @@ export function AppShell({
       </aside>
 
       {/* Main Content Area with subtle route transition */}
+      {/* Fades only: sliding the page down would overflow it and flash the scrollbar. */}
       <motion.main
-        initial={{ opacity: 0, y: 4 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
         transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}
         className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-28 sm:pb-28 lg:pb-24 flex flex-col gap-6"
       >

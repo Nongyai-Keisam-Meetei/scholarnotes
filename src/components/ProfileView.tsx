@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { ConfirmDialog } from './ConfirmDialog';
 import { AppShell } from './AppShell';
-import { CgpaCalculator } from './CgpaCalculator';
+import { Dropdown } from './Dropdown';
 import { EnrolledSubjects } from './EnrolledSubjects';
 import { PushSetting } from './PushSetting';
 import { ReportsPanel } from './ReportsPanel';
@@ -120,23 +120,17 @@ export function ProfileView() {
                 </p>
               </div>
             </div>
-            <label className="flex items-center justify-between gap-3 border-t border-light-outline-variant pt-4">
+            <div className="flex items-center justify-between gap-3 border-t border-light-outline-variant pt-4">
               <span className="font-title text-title-md text-light-on-surface">Semester</span>
-              <select
-                value={semester ?? ''}
-                onChange={(e) => chooseSemester(Number(e.target.value))}
-                className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface"
-              >
-                <option value="" disabled>
-                  Not set
-                </option>
-                {SEMESTERS.map((n) => (
-                  <option key={n} value={n}>
-                    Semester {n}
-                  </option>
-                ))}
-              </select>
-            </label>
+              <Dropdown
+                label="Semester"
+                value={semester ? String(semester) : ''}
+                onChange={(next) => chooseSemester(Number(next))}
+                placeholder="Not set"
+                groups={[{ options: SEMESTERS.map((n) => ({ value: String(n), label: `Semester ${n}` })) }]}
+                className="min-w-40"
+              />
+            </div>
           </div>
 
           {isAdmin && (
@@ -147,10 +141,6 @@ export function ProfileView() {
 
           <div className={card}>
             <EnrolledSubjects />
-          </div>
-
-          <div className={card}>
-            <CgpaCalculator />
           </div>
 
           <div className={card}>

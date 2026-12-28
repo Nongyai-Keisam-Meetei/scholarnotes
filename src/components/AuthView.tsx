@@ -6,6 +6,7 @@ import { Eye, EyeOff, LogIn, MailCheck, UserPlus } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { SEMESTERS } from '@/lib/semester';
 import { useScholar } from './ScholarProvider';
+import { Dropdown } from './Dropdown';
 
 type Mode = 'sign-in' | 'sign-up' | 'forgot';
 
@@ -147,26 +148,19 @@ export function AuthView() {
             )}
 
             {mode === 'sign-up' && (
-              <label className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-1.5">
                 <span className="font-label text-label-md text-light-on-surface">
                   Semester
                 </span>
-                <select
+                <Dropdown
+                  label="Semester"
                   value={semester}
-                  onChange={(e) => setSemester(e.target.value)}
+                  onChange={setSemester}
                   required
-                  className={inputClass}
-                >
-                  <option value="" disabled>
-                    Choose your semester
-                  </option>
-                  {SEMESTERS.map((n) => (
-                    <option key={n} value={n}>
-                      Semester {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  placeholder="Choose your semester"
+                  groups={[{ options: SEMESTERS.map((n) => ({ value: String(n), label: `Semester ${n}` })) }]}
+                />
+              </div>
             )}
 
             <label className="flex flex-col gap-1.5">

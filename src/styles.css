@@ -305,6 +305,20 @@ html.dark {
   }
 }
 
+/*
+ * Desktop: keep room for the page scrollbar even on short pages, so switching pages doesn't
+ * shift the layout sideways. An open dropdown or dialog then needs no extra margin to make up
+ * for the hidden scrollbar.
+ */
+@media (min-width: 1024px) {
+  html {
+    scrollbar-gutter: stable;
+  }
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
+  }
+}
+
 /* Phones and tablets scroll by touch: no visible scrollbars, like a native app. */
 @media (max-width: 1023.98px) {
   * {

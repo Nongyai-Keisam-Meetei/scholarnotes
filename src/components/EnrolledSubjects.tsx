@@ -5,6 +5,7 @@ import { ChevronDown, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from './ConfirmDialog';
 import { CourseDialog } from './CourseDialog';
 import { useScholar } from './ScholarProvider';
+import { Dropdown } from './Dropdown';
 import type { Course } from '@/lib/scholar-data';
 import { SEMESTER_ELECTIVES, coursesForSemester, hasSemesterSubjects } from '@/lib/curriculum';
 import { MAX_COURSES, codesIn, normalizeCode } from '@/lib/weekly-schedule';
@@ -109,22 +110,17 @@ export function EnrolledSubjects() {
           )}
 
           {electives.length > 0 && (
-            <select
-              aria-label="Add an elective"
+            <Dropdown
+              label="Add an elective"
               value=""
-              onChange={(event) => {
-                const picked = electives.find((e) => e.code === event.target.value);
+              onChange={(code) => {
+                const picked = electives.find((e) => e.code === code);
                 if (picked) add({ ...picked, faculty: '' });
               }}
-              className="w-full min-w-0 rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface"
-            >
-              <option value="">Add a Semester {semester} elective…</option>
-              {electives.map((e) => (
-                <option key={e.code} value={e.code}>
-                  {e.code} · {e.name}
-                </option>
-              ))}
-            </select>
+              placeholder={`Add a Semester ${semester} elective…`}
+              groups={[{ options: electives.map((e) => ({ value: e.code, label: `${e.code} · ${e.name}` })) }]}
+              className="w-full min-w-0"
+            />
           )}
 
           {semester && !hasSemesterSubjects(semester, courses) && (

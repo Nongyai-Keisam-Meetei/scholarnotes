@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useSearch } from '@tanstack/react-router';
 import { BookOpen } from 'lucide-react';
 import { AppShell } from './AppShell';
+import { Dropdown } from './Dropdown';
 import { EmptyState } from './EmptyState';
 import { useScholar } from './ScholarProvider';
 import { SEMESTER_ELECTIVES, SEMESTER_SUBJECTS } from '@/lib/curriculum';
@@ -22,6 +23,18 @@ export function SyllabusView() {
     picked ?? search.subject ?? mine.find((c) => SYLLABUS[c.code])?.code ?? mine[0]?.code ?? all[0]!.code;
   const name = mine.find((c) => c.code === code)?.name ?? all.find((c) => c.code === code)?.name ?? code;
   const syllabus = SYLLABUS[code];
+  const option = (c: { code: string; name: string }) => ({ value: c.code, label: `${c.code} · ${c.name}` });
+  const others = all.filter((c) => !mine.some((m) => m.code === c.code));
+  const groups = [
+    // A linked subject that is in neither list still has to show as the chosen one.
+    ...(mine.some((c) => c.code === code) || all.some((c) => c.code === code)
+      ? []
+      : [{ options: [{ value: code, label: code }] }]),
+    ...(mine.length > 0
+      ? [{ label: semester ? `My subjects (semester ${semester})` : 'My subjects', options: mine.map(option) }]
+      : []),
+    { label: 'All subjects', options: others.map(option) },
+  ];
   const done = syllabus?.topics.filter(([topic]) => study.topicsDone[topicKey(code, topic)]).length ?? 0;
 
   return (
@@ -33,34 +46,13 @@ export function SyllabusView() {
         <h1 className="font-headline text-headline-lg text-light-on-surface">Syllabus</h1>
       </header>
 
-      <select
-        aria-label="Subject"
+      <Dropdown
+        label="Subject"
         value={code}
-        onChange={(e) => setPicked(e.target.value)}
-        className="w-full max-w-xl rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2.5 text-body-md text-light-on-surface"
-      >
-        {!mine.some((c) => c.code === code) && !all.some((c) => c.code === code) && (
-          <option value={code}>{code}</option>
-        )}
-        {mine.length > 0 && (
-          <optgroup label={semester ? `My subjects (semester ${semester})` : 'My subjects'}>
-            {mine.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.code} · {c.name}
-              </option>
-            ))}
-          </optgroup>
-        )}
-        <optgroup label="All subjects">
-          {all
-            .filter((c) => !mine.some((m) => m.code === c.code))
-            .map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.code} · {c.name}
-              </option>
-            ))}
-        </optgroup>
-      </select>
+        onChange={setPicked}
+        groups={groups}
+        className="w-full max-w-xl"
+      />
 
       {!syllabus ? (
         <EmptyState

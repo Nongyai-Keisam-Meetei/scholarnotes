@@ -15,6 +15,7 @@ import { AppShell } from './AppShell';
 import { ConfirmDialog } from './ConfirmDialog';
 import { classesInWeek } from '@/lib/weekly-schedule';
 import { useScholar } from './ScholarProvider';
+import { Dropdown } from './Dropdown';
 import { dateKey, daysOf, eventEnd, formatDayTitle, monthGrid, parseKey } from '@/lib/dates';
 import type { CalendarEvent } from '@/lib/scholar-data';
 
@@ -575,26 +576,25 @@ export function CalendarView() {
               </button>
             </div>
             <div className="flex flex-col gap-3">
-              <label className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1">
                 <span className="font-label text-label-md text-light-on-surface">
                   Type
                 </span>
-                <select
+                <Dropdown
+                  label="Type"
                   value={activityType}
-                  onChange={(e) =>
-                    setActivityType(
-                      e.target.value as 'deadline' | 'activity' | 'exam'
-                    )
-                  }
-                  className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface focus:border-light-secondary focus:outline-none"
-                >
-                  <option value="deadline">Assignment Deadline</option>
-                  <option value="activity">
-                    Campus Activity / Study Group
-                  </option>
-                  <option value="exam">Exam Reminder</option>
-                </select>
-              </label>
+                  onChange={(next) => setActivityType(next as 'deadline' | 'activity' | 'exam')}
+                  groups={[
+                    {
+                      options: [
+                        { value: 'deadline', label: 'Assignment Deadline' },
+                        { value: 'activity', label: 'Campus Activity / Study Group' },
+                        { value: 'exam', label: 'Exam Reminder' },
+                      ],
+                    },
+                  ]}
+                />
+              </div>
               <label className="flex flex-col gap-1">
                 <span className="font-label text-label-md text-light-on-surface">
                   Title

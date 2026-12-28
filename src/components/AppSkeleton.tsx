@@ -1,19 +1,25 @@
+import { useSidebarCollapsed } from "@/lib/sidebar";
 import { Logo } from "./Logo";
 
 const block = "rounded bg-light-surface-container-high animate-pulse motion-reduce:animate-none";
 
 /** Stands in for the app while the session and saved workspace load on first entry. */
 export function AppSkeleton() {
+  const [collapsed] = useSidebarCollapsed();
   return (
     <div
       role="status"
       aria-label="Loading your workspace"
       className="min-h-screen flex flex-col lg:flex-row bg-light-surface text-light-on-surface"
     >
-      <aside className="hidden lg:flex w-60 shrink-0 flex-col gap-6 p-5 bg-light-surface-container-low border-r border-light-outline-variant">
+      <aside
+        className={`hidden lg:flex shrink-0 flex-col gap-6 bg-light-surface-container-low border-r border-light-outline-variant ${
+          collapsed ? "w-18 px-3 py-5" : "w-68 p-5"
+        }`}
+      >
         <div className="flex items-center gap-3">
           <Logo className="w-9 h-9" />
-          <span className="font-headline text-title-md">Scholar Notes</span>
+          <span className={collapsed ? "hidden" : "font-headline text-title-md"}>Scholar Notes</span>
         </div>
         <div className="flex flex-col gap-2">
           {[0, 1, 2, 3, 4].map((i) => (

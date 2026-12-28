@@ -36,6 +36,7 @@ import { ImageViewerModal } from './ImageViewerModal';
 import { EmptyState } from './EmptyState';
 import { RenameNoteModal } from './RenameNoteModal';
 import { LazyUploadModal } from './LazyUploadModal';
+import { Dropdown } from './Dropdown';
 import { ResourceItem, SubjectCode, triggerFileDownload } from '@/lib/scholar-data';
 import {
   DATE_FILTER_OPTIONS,
@@ -49,8 +50,6 @@ import {
   type SubjectFilter,
 } from '@/lib/library-filters';
 
-const filterSelectClass =
-  'w-full min-w-0 px-3 py-2 rounded border border-light-outline-variant bg-light-surface text-body-md text-light-on-surface focus:border-light-secondary focus:outline-none';
 
 // Card actions: they lift on hover, press down on click and show a keyboard focus ring.
 const actionBase =
@@ -302,9 +301,9 @@ export function SubjectNotesView() {
       <Link
         to="/syllabus"
         search={activeSubject === 'all' ? {} : { subject: activeSubject }}
-        className="self-start inline-flex items-center gap-2 font-label text-label-md text-light-secondary hover:underline"
+        className="self-start inline-flex items-center gap-2 py-1 font-label text-label-lg sm:py-0 sm:text-label-md text-light-secondary hover:underline"
       >
-        <BookOpen className="w-4 h-4" aria-hidden="true" />
+        <BookOpen className="w-5 h-5 sm:w-4 sm:h-4" aria-hidden="true" />
         {activeSubject === 'all' ? 'Syllabus' : `${activeSubject} syllabus`}
       </Link>
 
@@ -376,38 +375,28 @@ export function SubjectNotesView() {
           <div
             className={`${filtersOpen ? 'grid' : 'hidden'} lg:grid grid-cols-1 sm:grid-cols-2 gap-3`}
           >
-            <label className="flex flex-col gap-1 min-w-0">
+            <div className="flex flex-col gap-1 min-w-0">
               <span className="font-label text-label-md text-light-on-surface-variant">
                 Date
               </span>
-              <select
+              <Dropdown
+                label="Date"
                 value={dateFilter}
-                onChange={(e) => setDateFilter(e.target.value as DateFilter)}
-                className={filterSelectClass}
-              >
-                {DATE_FILTER_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 min-w-0">
+                onChange={(next) => setDateFilter(next as DateFilter)}
+                groups={[{ options: DATE_FILTER_OPTIONS }]}
+              />
+            </div>
+            <div className="flex flex-col gap-1 min-w-0">
               <span className="font-label text-label-md text-light-on-surface-variant">
                 File type
               </span>
-              <select
+              <Dropdown
+                label="File type"
                 value={fileTypeFilter}
-                onChange={(e) => setFileTypeFilter(e.target.value as FileTypeFilter)}
-                className={filterSelectClass}
-              >
-                {FILE_TYPE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={(next) => setFileTypeFilter(next as FileTypeFilter)}
+                groups={[{ options: FILE_TYPE_OPTIONS }]}
+              />
+            </div>
           </div>
           <div className="flex items-center justify-between gap-3">
             <span

@@ -9,6 +9,7 @@ import { useLongPress } from '@/lib/use-long-press';
 import { EmptyState } from './EmptyState';
 import { ConfirmDialog } from './ConfirmDialog';
 import { useScholar } from './ScholarProvider';
+import { Dropdown } from './Dropdown';
 import {
   NoticeCategory,
   NoticeItem,
@@ -505,40 +506,36 @@ export function NoticeBoardView() {
             </div>
             <div className="flex flex-col gap-3">
               <div className="grid grid-cols-2 gap-3">
-                <label className="flex flex-col gap-1">
+                <div className="flex min-w-0 flex-col gap-1">
                   <span className="font-label text-label-md text-light-on-surface">
                     Category
                   </span>
-                  <select
+                  <Dropdown
+                    label="Category"
                     value={newCategory}
-                    onChange={(e) =>
-                      setNewCategory(e.target.value as NoticeCategory)
-                    }
-                    className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface focus:border-light-secondary focus:outline-none"
-                  >
-                    <option value="exam">Exam Details</option>
-                    <option value="deadline">Assignment Deadline</option>
-                    <option value="dept">Departmental</option>
-                  </select>
-                </label>
-                <label className="flex flex-col gap-1">
+                    onChange={(next) => setNewCategory(next as NoticeCategory)}
+                    groups={[
+                      {
+                        options: [
+                          { value: 'exam', label: 'Exam Details' },
+                          { value: 'deadline', label: 'Assignment Deadline' },
+                          { value: 'dept', label: 'Departmental' },
+                        ],
+                      },
+                    ]}
+                  />
+                </div>
+                <div className="flex min-w-0 flex-col gap-1">
                   <span className="font-label text-label-md text-light-on-surface">
                     Subject
                   </span>
-                  <select
+                  <Dropdown
+                    label="Subject"
                     value={newSubject}
-                    onChange={(e) =>
-                      setNewSubject(e.target.value as SubjectCode)
-                    }
-                    className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface focus:border-light-secondary focus:outline-none"
-                  >
-                    {subjectChoices.map((code) => (
-                      <option key={code} value={code}>
-                        {code}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    onChange={(next) => setNewSubject(next as SubjectCode)}
+                    groups={[{ options: subjectChoices.map((code) => ({ value: code, label: code })) }]}
+                  />
+                </div>
               </div>
               <label className="flex flex-col gap-1">
                 <span className="font-label text-label-md text-light-on-surface">

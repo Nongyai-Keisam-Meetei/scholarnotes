@@ -7,6 +7,7 @@ import type { UploadProgress } from '@/lib/upload-progress';
 import { CameraCapture } from './CameraCapture';
 import { isYouTubeUrl, safeUrl } from '@/lib/links';
 import { useScholar } from './ScholarProvider';
+import { Dropdown } from './Dropdown';
 import { MAX_TOPIC } from '@/lib/syllabus';
 import { SYLLABUS } from '@/lib/syllabus-data';
 
@@ -212,44 +213,48 @@ export function UploadMaterialModal({
         </div>
 
         <div className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span className="font-label text-label-md text-light-on-surface">
               Subject
             </span>
-            <select
+            <Dropdown
+              label="Subject"
               value={subject}
-              onChange={(e) => setSubject(e.target.value as SubjectCode)}
-              className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface focus:border-light-secondary focus:outline-none"
-            >
-              {subjects.length === 0 && <option value="General">General</option>}
-              {subjects.map((sub) => (
-                <option key={sub.code} value={sub.code}>
-                  {sub.sidebarLabel}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={(next) => setSubject(next as SubjectCode)}
+              groups={[
+                {
+                  options:
+                    subjects.length === 0
+                      ? [{ value: 'General', label: 'General' }]
+                      : subjects.map((sub) => ({ value: sub.code, label: sub.sidebarLabel })),
+                },
+              ]}
+            />
+          </div>
 
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span className="font-label text-label-md text-light-on-surface">
               Material type
             </span>
-            <select
+            <Dropdown
+              label="Material type"
               value={category}
-              onChange={(e) => setCategory(e.target.value as typeof category)}
-              className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface focus:border-light-secondary focus:outline-none"
-            >
-              <option value="notes">Class Notes (Community)</option>
-              <option value="pyq">Previous Year Questions (PYQ)</option>
-              <option value="slides">Lecture Slides (PDF)</option>
-              <option value="books">Reference Book (PDF)</option>
-              <option value="video">YouTube video</option>
-              <option value="website">Website link</option>
-              {includeMisc && (
-                <option value="misc">Miscellaneous</option>
-              )}
-            </select>
-          </label>
+              onChange={(next) => setCategory(next as typeof category)}
+              groups={[
+                {
+                  options: [
+                    { value: 'notes', label: 'Class Notes (Community)' },
+                    { value: 'pyq', label: 'Previous Year Questions (PYQ)' },
+                    { value: 'slides', label: 'Lecture Slides (PDF)' },
+                    { value: 'books', label: 'Reference Book (PDF)' },
+                    { value: 'video', label: 'YouTube video' },
+                    { value: 'website', label: 'Website link' },
+                    ...(includeMisc ? [{ value: 'misc', label: 'Miscellaneous' }] : []),
+                  ],
+                },
+              ]}
+            />
+          </div>
 
           <label className="flex flex-col gap-1">
             <span className="font-label text-label-md text-light-on-surface">

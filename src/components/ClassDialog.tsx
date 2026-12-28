@@ -9,6 +9,7 @@ import {
   enrolledIn,
   subjectOptions,
 } from '@/lib/weekly-schedule';
+import { Dropdown } from './Dropdown';
 
 const fieldClass =
   'w-full min-w-0 rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-secondary focus:outline-none';
@@ -58,7 +59,8 @@ export function ClassDialog({ day, editing, courses, classes, onSave, onClose }:
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      // Escape that closed the subject menu leaves the card open.
+      if (event.key === 'Escape' && !event.defaultPrevented) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -109,34 +111,25 @@ export function ClassDialog({ day, editing, courses, classes, onSave, onClose }:
           </button>
         </div>
 
-        <label className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1">
           <span className="font-label text-label-md text-light-on-surface">Subject</span>
-          <select
-            aria-label="Subject"
+          <Dropdown
+            label="Subject"
             value={subject}
             autoFocus
-            onChange={(event) => {
-              setSubject(event.target.value);
+            onChange={(next) => {
+              setSubject(next);
               setProblem(null);
             }}
-            className={fieldClass}
-          >
-            <option value="" disabled>
-              Choose a subject
-            </option>
-            {subjects.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-            <option value={BREAK}>Library (break)</option>
-          </select>
+            placeholder="Choose a subject"
+            groups={[{ options: [...subjects, { value: BREAK, label: 'Library (break)' }] }]}
+          />
           {courses.length === 0 && (
             <span className="font-body text-body-sm text-light-on-surface-variant">
               Add your subjects under Enrolled subjects to choose them here.
             </span>
           )}
-        </label>
+        </div>
 
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1">

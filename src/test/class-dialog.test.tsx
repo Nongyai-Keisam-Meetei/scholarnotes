@@ -33,14 +33,30 @@ afterEach(() => {
   host.remove();
 });
 
-/** Types into a field or picks from a select the way a person would, so React sees the change. */
-function setValue(el: HTMLInputElement | HTMLSelectElement, value: string) {
-  const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
-  const setter = Object.getOwnPropertyDescriptor(proto, 'value')!.set!;
+// jsdom lacks these, and the dropdown calls them.
+Element.prototype.scrollIntoView ??= () => {};
+Element.prototype.hasPointerCapture ??= () => false;
+
+/** Types into a field the way a person would, so React sees the change. */
+function setValue(el: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
   act(() => {
     setter.call(el, value);
-    el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
+    el.dispatchEvent(new Event('input', { bubbles: true }));
   });
+}
+
+const press = (el: Element, key: string) =>
+  act(() => {
+    el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  });
+/** Opens the dropdown and returns its options. The menu is drawn outside the card. */
+function openMenu(trigger: Element) {
+  press(trigger, 'Enter');
+  return Array.from(document.querySelectorAll('[role="option"]'));
+}
+function choose(trigger: Element, label: string) {
+  press(openMenu(trigger).find((o) => o.textContent?.startsWith(label))!, 'Enter');
 }
 
 const click = (el: Element) => act(() => (el as HTMLElement).click());
@@ -64,7 +80,7 @@ function open(over: { editing?: WeeklyClass | null; onSave?: (f: unknown) => str
       />
     )
   );
-  const subject = host.querySelector('select')!;
+  const subject = host.querySelector('[role="combobox"]')!;
   const [starts, ends] = Array.from(host.querySelectorAll('input[type="time"]')) as HTMLInputElement[];
   return { onSave, onClose, subject, starts: starts!, ends: ends! };
 }
@@ -73,10 +89,15 @@ describe('Add class card', () => {
   it('offers the enrolled subjects with the times open to set, and adds the class', () => {
     const { onSave, subject, starts, ends } = open();
     expect(host.querySelector('h2')?.textContent).toBe('Add class');
-    expect(Array.from(subject.options).map((o) => o.value)).toEqual(['', 'CH1101', 'MA1101', 'Library']);
+    expect(openMenu(subject).map((o) => o.textContent)).toEqual([
+      'CH1101 · Engineering Chemistry',
+      'MA1101 · Engineering Mathematics-I',
+      'Library (break)',
+    ]);
+    press(document.querySelector('[role="listbox"]')!, 'Escape');
     expect([starts.value, ends.value]).toEqual(['09:00', '10:00']);
 
-    setValue(subject, 'MA1101');
+    choose(subject, 'MA1101');
     setValue(starts, '10:15');
     setValue(ends, '11:45');
     click(button('Add class'));
@@ -92,7 +113,7 @@ describe('Add class card', () => {
 
   it('rejects a class that ends before it starts', () => {
     const { onSave, subject, starts, ends } = open();
-    setValue(subject, 'CH1101');
+    choose(subject, 'CH1101');
     setValue(starts, '15:00');
     setValue(ends, '14:00');
     click(button('Add class'));
@@ -102,7 +123,7 @@ describe('Add class card', () => {
 
   it('shows the reason when the class can not be saved, and keeps the card open', () => {
     const { subject, onClose } = open({ onSave: () => 'CH1101 at 09:00 – 10:00 is already on Monday.' });
-    setValue(subject, 'CH1101');
+    choose(subject, 'CH1101');
     click(button('Add class'));
     expect(alertText()).toContain('already on Monday');
     expect(onClose).not.toHaveBeenCalled();
@@ -112,9 +133,17 @@ describe('Add class card', () => {
     const { subject, starts, ends } = open({ editing: existing });
     expect(host.querySelector('h2')?.textContent).toBe('Edit class');
     // A class being edited keeps its name.
-    expect(subject.value).toBe('PH1101/CH1101 (2)');
+    expect(subject.textContent).toBe('PH1101/CH1101 (2)');
     expect([starts.value, ends.value]).toEqual(['15:00', '17:00']);
     expect(field('input[placeholder="e.g. Lecture Hall 16"]').value).toBe('Lab 2');
+  });
+
+  it('keeps the card open when Escape closes the subject menu', () => {
+    const { onClose, subject } = open();
+    openMenu(subject);
+    press(document.querySelector('[role="option"]')!, 'Escape');
+    expect(document.querySelector('[role="listbox"]')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('closes with Escape and from the Cancel button', () => {

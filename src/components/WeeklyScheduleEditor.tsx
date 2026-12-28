@@ -4,7 +4,7 @@ import { Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { ClassDialog, type ClassFields } from './ClassDialog';
 import { ConfirmDialog } from './ConfirmDialog';
 import { useScholar } from './ScholarProvider';
-import { DEFAULT_COURSES, DEFAULT_WEEKLY_CLASSES } from '@/lib/default-timetable';
+import { randomTimetable } from '@/lib/random-timetable';
 import type { WeeklyClass } from '@/lib/scholar-data';
 import {
   DAY_NAMES,
@@ -78,11 +78,12 @@ export function WeeklyScheduleEditor() {
       setWeeklyClasses([]);
       return;
     }
-    setWeeklyClasses(DEFAULT_WEEKLY_CLASSES);
-    setCourses(DEFAULT_COURSES);
-    showToast('Default timetable restored');
+    const random = randomTimetable();
+    setWeeklyClasses(random.classes);
+    setCourses(random.courses);
+    showToast('Random Semester 2 timetable loaded');
   };
-  const resetToDefault = () => setAsking('reset');
+  const resetTimetable = () => setAsking('reset');
 
   const sorted = [...weeklyClasses].sort(compareClasses);
   const visibleDays = DAY_NAMES.map((_, day) => day);
@@ -98,11 +99,11 @@ export function WeeklyScheduleEditor() {
           <div className="flex items-center gap-4">
             <button
               type="button"
-              onClick={resetToDefault}
+              onClick={resetTimetable}
               className="inline-flex items-center gap-1 font-label text-label-md text-light-secondary hover:underline"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              Reset to default
+              Reset
             </button>
             {sorted.length > 0 && (
               <button
@@ -224,7 +225,7 @@ export function WeeklyScheduleEditor() {
             message={
               asking === 'clear'
                 ? 'Every class will be removed from your weekly schedule.'
-                : 'Your schedule and enrolled subjects will be replaced with the default Group III timetable.'
+                : 'Your schedule and enrolled subjects will be replaced with a random timetable of the 5 Semester 2 theory subjects, with lunch at 12 and library at 1.'
             }
             confirmLabel={asking === 'clear' ? 'Clear all' : 'Reset'}
             onConfirm={confirmAsked}
