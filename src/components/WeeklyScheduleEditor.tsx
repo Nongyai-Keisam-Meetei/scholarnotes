@@ -108,7 +108,7 @@ export function WeeklyScheduleEditor() {
   const commonSlots = timeSlots(DEFAULT_WEEKLY_CLASSES);
 
   return (
-    <div className="flex flex-col gap-4 pt-4 border-t border-light-outline-variant">
+    <div className="flex flex-col gap-4">
       <h3 className="font-headline text-title-md text-light-on-surface">Weekly schedule</h3>
 
       {/* The week, one row per day */}

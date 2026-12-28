@@ -12,7 +12,8 @@ import { Switch } from './ui/switch';
 import { WeeklyScheduleEditor } from './WeeklyScheduleEditor';
 import { SEMESTERS } from '@/lib/semester';
 
-
+/** Each topic above the preferences sits in its own card. */
+const card = 'rounded border border-light-outline-variant bg-light-surface-container-lowest p-4 sm:p-5';
 export function ProfileView() {
   const navigate = useNavigate();
   const {
@@ -74,58 +75,56 @@ export function ProfileView() {
       <div className="w-full flex flex-col gap-6">
         <section
           aria-label="Student profile"
-          className="flex flex-col gap-6"
+          className="flex flex-col gap-4"
         >
-          {/* Profile Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-light-outline-variant pb-6">
-            <div className="flex items-center gap-4">
+          {/* Who you are */}
+          <div className={`${card} flex flex-col gap-4`}>
+            <div className="flex items-center gap-4 min-w-0">
               <span
                 aria-hidden="true"
-                className="w-16 h-16 text-title-lg font-label rounded-full flex items-center justify-center bg-light-secondary-container text-light-on-secondary-container border border-light-outline-variant shrink-0"
+                className="w-14 h-14 text-title-lg font-label rounded-full flex items-center justify-center bg-light-secondary-container text-light-on-secondary-container shrink-0"
               >
                 {initials}
               </span>
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="font-headline text-headline-md text-light-on-surface">
-                    {displayName}
-                  </h2>
-                  <span className="font-mono text-label-sm px-2.5 py-0.5 rounded-sm bg-pale-sky text-light-on-secondary-container">
-                    Active Session
-                  </span>
-                </div>
-                <p className="font-mono text-body-sm text-light-on-surface-variant">
+              <div className="flex flex-col min-w-0">
+                <h2 className="font-headline text-headline-md text-light-on-surface truncate">
+                  {displayName}
+                </h2>
+                <p className="font-body text-body-sm text-light-on-surface-variant truncate">
                   {userEmail}
                 </p>
               </div>
             </div>
+            <label className="flex items-center justify-between gap-3 border-t border-light-outline-variant pt-4">
+              <span className="font-title text-title-md text-light-on-surface">Semester</span>
+              <select
+                value={semester ?? ''}
+                onChange={(e) => void updateSemester(Number(e.target.value))}
+                className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface"
+              >
+                <option value="" disabled>
+                  Not set
+                </option>
+                {SEMESTERS.map((n) => (
+                  <option key={n} value={n}>
+                    Semester {n}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
-          <label className="flex items-center justify-between gap-3">
-            <span className="font-headline text-title-md text-light-on-surface">Semester</span>
-            <select
-              value={semester ?? ''}
-              onChange={(e) => void updateSemester(Number(e.target.value))}
-              className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface"
-            >
-              <option value="" disabled>
-                Not set
-              </option>
-              {SEMESTERS.map((n) => (
-                <option key={n} value={n}>
-                  Semester {n}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {isAdmin && <ReportsPanel />}
+          {isAdmin && (
+            <div className={card}>
+              <ReportsPanel />
+            </div>
+          )}
 
           {/* Enrolled Subjects */}
-          <details className="group">
+          <details className={`group ${card}`}>
             <summary className="flex items-center justify-between gap-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
               <h3 className="font-headline text-title-md text-light-on-surface">
-                Enrolled subjects{semester ? ` · Semester ${semester}` : ''}
+                Enrolled subjects
               </h3>
               <span className="flex items-center gap-2 font-mono text-label-sm text-light-on-surface-variant">
                 {subjects.length}
@@ -166,10 +165,11 @@ export function ProfileView() {
             </div>
           </details>
 
-          <WeeklyScheduleEditor />
-<div className="flex flex-col gap-3 border-t border-light-outline-variant"></div>
+          <div className={card}>
+            <WeeklyScheduleEditor />
+          </div>
           {/* Theme */}
-          <label className="flex items-center justify-between gap-3 cursor-pointer">
+          <label className={`${card} flex items-center justify-between gap-3 cursor-pointer`}>
             <span className="font-headline text-title-md text-light-on-surface">Dark mode</span>
             <Switch
               checked={preferences.theme === 'dark'}
@@ -178,7 +178,7 @@ export function ProfileView() {
           </label>
 
           {/* Study & Notification Preferences */}
-          <div className="flex flex-col gap-3 pt-4 border-t border-light-outline-variant">
+          <div className="flex flex-col gap-3 pt-2">
             <h3 className="font-headline text-title-md text-light-on-surface">
               Workspace preferences
             </h3>
