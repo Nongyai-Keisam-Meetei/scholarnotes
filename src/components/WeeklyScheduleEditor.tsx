@@ -12,7 +12,6 @@ import {
   MAX_CLASSES,
   compareClasses,
   newId,
-  timeSlots,
 } from '@/lib/weekly-schedule';
 import { formatTimeRange } from '@/lib/dates';
 
@@ -87,7 +86,6 @@ export function WeeklyScheduleEditor() {
 
   const sorted = [...weeklyClasses].sort(compareClasses);
   const visibleDays = DAY_NAMES.map((_, day) => day);
-  const commonSlots = timeSlots(DEFAULT_WEEKLY_CLASSES);
 
   return (
     <div className="flex flex-col gap-4">
@@ -242,7 +240,6 @@ export function WeeklyScheduleEditor() {
           editing={dialog.editing}
           courses={courses}
           classes={weeklyClasses}
-          commonSlots={commonSlots}
           onSave={saveClass}
           onClose={() => setDialog(null)}
         />

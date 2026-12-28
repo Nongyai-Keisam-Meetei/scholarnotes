@@ -5,19 +5,16 @@ import type { Course, WeeklyClass } from '@/lib/scholar-data';
 import {
   DAY_NAMES,
   MAX_LOCATION,
-  MAX_TITLE,
   classProblem,
+  enrolledIn,
   subjectOptions,
-  timeSlots,
-  type TimeSlot,
 } from '@/lib/weekly-schedule';
-import { formatTimeRange } from '@/lib/dates';
 
 const fieldClass =
   'w-full min-w-0 rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-secondary focus:outline-none';
 
-const OTHER = '__other__';
-const CUSTOM = '__custom__';
+/** The one choice that isn't a subject: it shows as a break, with nothing to mark. */
+const BREAK = 'Library';
 
 export interface ClassFields {
   start: string;
@@ -32,33 +29,30 @@ interface ClassDialogProps {
   /** The class being changed; null when adding a new one. */
   editing: WeeklyClass | null;
   courses: Course[];
-  /** The whole timetable, so the choices include the subjects and times already in use. */
+  /** The whole timetable, so lab batches already in use can be picked again. */
   classes: WeeklyClass[];
-  /** Times worth offering even before the timetable uses them. */
-  commonSlots: TimeSlot[];
   /** Saves the class. Returns a message when it can't be saved, or null once it is. */
   onSave: (fields: ClassFields) => string | null;
   onClose: () => void;
 }
 
-const slotValue = (slot: TimeSlot) => `${slot.start}|${slot.end}`;
-const slotLabel = (slot: TimeSlot) => formatTimeRange(slot.start, slot.end);
+/** The card that opens from a day's Add class button: choose an enrolled subject, set the times, then add it. */
+export function ClassDialog({ day, editing, courses, classes, onSave, onClose }: ClassDialogProps) {
+  // Enrolled subjects, and timetable labels made of them ("PH1101/CH1101 (1)").
+  const subjects = useMemo(() => {
+    const options = subjectOptions(courses, classes).filter(
+      (s) => s.value !== BREAK && enrolledIn(s.value, courses).length > 0
+    );
+    // A class being edited keeps its name, even if that isn't one of the choices.
+    if (editing && editing.title !== BREAK && !options.some((s) => s.value === editing.title)) {
+      options.push({ value: editing.title, label: editing.title });
+    }
+    return options;
+  }, [courses, classes, editing]);
 
-/** The card that opens from a day's Add class button: choose a subject and a time, then add it. */
-export function ClassDialog({ day, editing, courses, classes, commonSlots, onSave, onClose }: ClassDialogProps) {
-  const subjects = useMemo(() => subjectOptions(courses, classes), [courses, classes]);
-  const slots = useMemo(() => timeSlots([...commonSlots, ...classes]), [commonSlots, classes]);
-
-  const knownSubject = editing ? subjects.some((s) => s.value === editing.title) : false;
-  const knownSlot = editing ? slots.some((s) => slotValue(s) === `${editing.start}|${editing.end}`) : false;
-
-  const [subject, setSubject] = useState(
-    editing ? (knownSubject ? editing.title : OTHER) : subjects.length === 0 ? OTHER : ''
-  );
-  const [customTitle, setCustomTitle] = useState(editing && !knownSubject ? editing.title : '');
-  const [time, setTime] = useState(editing ? (knownSlot ? `${editing.start}|${editing.end}` : CUSTOM) : '');
-  const [customStart, setCustomStart] = useState(editing?.start ?? '09:00');
-  const [customEnd, setCustomEnd] = useState(editing?.end ?? '10:00');
+  const [subject, setSubject] = useState(editing?.title ?? '');
+  const [start, setStart] = useState(editing?.start ?? '09:00');
+  const [end, setEnd] = useState(editing?.end ?? '10:00');
   const [location, setLocation] = useState(editing?.location ?? '');
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -72,13 +66,10 @@ export function ClassDialog({ day, editing, courses, classes, commonSlots, onSav
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    const title = subject === OTHER ? customTitle.trim() : subject;
-    if (!title) return setProblem('Choose a subject.');
-    if (!time) return setProblem('Choose a time.');
-    const [start, end] = time === CUSTOM ? [customStart, customEnd] : time.split('|');
-    const invalid = classProblem({ start: start ?? '', end: end ?? '', title });
+    if (!subject) return setProblem('Choose a subject.');
+    const invalid = classProblem({ start, end, title: subject });
     if (invalid) return setProblem(invalid);
-    const refused = onSave({ start: start!, end: end!, title, location: location.trim() });
+    const refused = onSave({ start, end, title: subject, location: location.trim() });
     if (refused) setProblem(refused);
   };
 
@@ -118,98 +109,63 @@ export function ClassDialog({ day, editing, courses, classes, commonSlots, onSav
           </button>
         </div>
 
-        <div className="flex flex-col gap-1">
-          <span className="font-label text-label-md text-light-on-surface">Subject</span>
-          {subjects.length > 0 && (
-            <select
-              aria-label="Subject"
-              value={subject}
-              autoFocus
-              onChange={(event) => {
-                setSubject(event.target.value);
-                setProblem(null);
-              }}
-              className={fieldClass}
-            >
-              <option value="" disabled>
-                Choose a subject
-              </option>
-              {subjects.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-              <option value={OTHER}>Other…</option>
-            </select>
-          )}
-        </div>
-        {subject === OTHER && (
-          <input
-            type="text"
-            value={customTitle}
-            autoFocus={subjects.length === 0}
-            onChange={(event) => {
-              setCustomTitle(event.target.value);
-              setProblem(null);
-            }}
-            maxLength={MAX_TITLE}
-            placeholder="e.g. Library or PH1101/CH1101 (1)"
-            aria-label="Subject name"
-            className={fieldClass}
-          />
-        )}
-
         <label className="flex flex-col gap-1">
-          <span className="font-label text-label-md text-light-on-surface">Time</span>
+          <span className="font-label text-label-md text-light-on-surface">Subject</span>
           <select
-            value={time}
+            aria-label="Subject"
+            value={subject}
+            autoFocus
             onChange={(event) => {
-              setTime(event.target.value);
+              setSubject(event.target.value);
               setProblem(null);
             }}
-            className={`${fieldClass} tabular-nums`}
+            className={fieldClass}
           >
             <option value="" disabled>
-              Choose a time
+              Choose a subject
             </option>
-            {slots.map((slot) => (
-              <option key={slotValue(slot)} value={slotValue(slot)}>
-                {slotLabel(slot)}
+            {subjects.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
               </option>
             ))}
-            <option value={CUSTOM}>Custom time…</option>
+            <option value={BREAK}>Library (break)</option>
           </select>
+          {courses.length === 0 && (
+            <span className="font-body text-body-sm text-light-on-surface-variant">
+              Add your subjects under Enrolled subjects to choose them here.
+            </span>
+          )}
         </label>
-        {time === CUSTOM && (
-          <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-label-md text-light-on-surface">Starts</span>
-              <input
-                type="time"
-                value={customStart}
-                onChange={(event) => {
-                  setCustomStart(event.target.value);
-                  setProblem(null);
-                }}
-                className={fieldClass}
-                required
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-label-md text-light-on-surface">Ends</span>
-              <input
-                type="time"
-                value={customEnd}
-                onChange={(event) => {
-                  setCustomEnd(event.target.value);
-                  setProblem(null);
-                }}
-                className={fieldClass}
-                required
-              />
-            </label>
-          </div>
-        )}
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-md text-light-on-surface">Starts</span>
+            <input
+              type="time"
+              value={start}
+              onChange={(event) => {
+                setStart(event.target.value);
+                setProblem(null);
+              }}
+              className={`${fieldClass} tabular-nums`}
+              required
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-md text-light-on-surface">Ends</span>
+            <input
+              type="time"
+              value={end}
+              onChange={(event) => {
+                setEnd(event.target.value);
+                setProblem(null);
+              }}
+              className={`${fieldClass} tabular-nums`}
+              required
+            />
+          </label>
+        </div>
 
         <label className="flex flex-col gap-1">
           <span className="font-label text-label-md text-light-on-surface">Room (optional)</span>

@@ -11,10 +11,6 @@ const courses: Course[] = [
   { code: 'CH1101', name: 'Engineering Chemistry', faculty: '' },
   { code: 'MA1101', name: 'Engineering Mathematics-I', faculty: '' },
 ];
-const commonSlots = [
-  { start: '09:00', end: '10:00' },
-  { start: '10:00', end: '11:00' },
-];
 const existing: WeeklyClass = {
   id: 'x',
   day: 1,
@@ -63,78 +59,61 @@ function open(over: { editing?: WeeklyClass | null; onSave?: (f: unknown) => str
         editing={over.editing ?? null}
         courses={courses}
         classes={over.editing ? [over.editing] : []}
-        commonSlots={commonSlots}
         onSave={onSave}
         onClose={onClose}
       />
     )
   );
-  const [subject, time] = Array.from(host.querySelectorAll('select'));
-  return { onSave, onClose, subject: subject!, time: time! };
+  const subject = host.querySelector('select')!;
+  const [starts, ends] = Array.from(host.querySelectorAll('input[type="time"]')) as HTMLInputElement[];
+  return { onSave, onClose, subject, starts: starts!, ends: ends! };
 }
 
 describe('Add class card', () => {
-  it('offers the listed courses and common times, and adds the chosen class', () => {
-    const { onSave, subject, time } = open();
+  it('offers the enrolled subjects with the times open to set, and adds the class', () => {
+    const { onSave, subject, starts, ends } = open();
     expect(host.querySelector('h2')?.textContent).toBe('Add class');
-    expect(Array.from(subject.options).map((o) => o.value)).toEqual(['', 'CH1101', 'MA1101', '__other__']);
-    expect(Array.from(time.options).map((o) => o.value)).toEqual(['', '09:00|10:00', '10:00|11:00', '__custom__']);
+    expect(Array.from(subject.options).map((o) => o.value)).toEqual(['', 'CH1101', 'MA1101', 'Library']);
+    expect([starts.value, ends.value]).toEqual(['09:00', '10:00']);
 
     setValue(subject, 'MA1101');
-    setValue(time, '10:00|11:00');
+    setValue(starts, '10:15');
+    setValue(ends, '11:45');
     click(button('Add class'));
-    expect(onSave).toHaveBeenCalledWith({ start: '10:00', end: '11:00', title: 'MA1101', location: '' });
+    expect(onSave).toHaveBeenCalledWith({ start: '10:15', end: '11:45', title: 'MA1101', location: '' });
   });
 
-  it('asks for a subject and a time before adding', () => {
-    const { onSave, subject } = open();
+  it('asks for a subject before adding', () => {
+    const { onSave } = open();
     click(button('Add class'));
     expect(alertText()).toBe('Choose a subject.');
-    setValue(subject, 'CH1101');
-    click(button('Add class'));
-    expect(alertText()).toBe('Choose a time.');
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it('lets a custom subject and custom time be typed in', () => {
-    const { onSave, subject, time } = open();
-    setValue(subject, '__other__');
-    setValue(field('input[aria-label="Subject name"]'), 'Library');
-    setValue(time, '__custom__');
-    const [starts, ends] = Array.from(host.querySelectorAll('input[type="time"]')) as HTMLInputElement[];
-    setValue(starts!, '12:00');
-    setValue(ends!, '13:00');
-    click(button('Add class'));
-    expect(onSave).toHaveBeenCalledWith({ start: '12:00', end: '13:00', title: 'Library', location: '' });
-  });
-
   it('rejects a class that ends before it starts', () => {
-    const { onSave, subject, time } = open();
+    const { onSave, subject, starts, ends } = open();
     setValue(subject, 'CH1101');
-    setValue(time, '__custom__');
-    const [starts, ends] = Array.from(host.querySelectorAll('input[type="time"]')) as HTMLInputElement[];
-    setValue(starts!, '15:00');
-    setValue(ends!, '14:00');
+    setValue(starts, '15:00');
+    setValue(ends, '14:00');
     click(button('Add class'));
     expect(alertText()).toBe('The class must end after it starts.');
     expect(onSave).not.toHaveBeenCalled();
   });
 
   it('shows the reason when the class can not be saved, and keeps the card open', () => {
-    const { subject, time, onClose } = open({ onSave: () => 'CH1101 at 09:00 – 10:00 is already on Monday.' });
+    const { subject, onClose } = open({ onSave: () => 'CH1101 at 09:00 – 10:00 is already on Monday.' });
     setValue(subject, 'CH1101');
-    setValue(time, '09:00|10:00');
     click(button('Add class'));
     expect(alertText()).toContain('already on Monday');
     expect(onClose).not.toHaveBeenCalled();
   });
 
   it('opens a class being edited with its details filled in', () => {
-    const { subject, time } = open({ editing: existing });
+    const { subject, starts, ends } = open({ editing: existing });
     expect(host.querySelector('h2')?.textContent).toBe('Edit class');
-    // The lab batch is not a course, but it is already in the timetable, so it can be picked.
+    // A class being edited keeps its name.
     expect(subject.value).toBe('PH1101/CH1101 (2)');
-    expect(time.value).toBe('15:00|17:00');
+    expect([starts.value, ends.value]).toEqual(['15:00', '17:00']);
     expect(field('input[placeholder="e.g. Lecture Hall 16"]').value).toBe('Lab 2');
   });
 
