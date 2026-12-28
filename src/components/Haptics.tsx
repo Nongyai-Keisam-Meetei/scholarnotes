@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
-// Where a tap should be felt: navigation, switches, and the floating upload button.
-const TARGETS = 'nav a, nav button, [role="switch"], button[aria-label="Upload material"]';
+// Where a tap should be felt: navigation, switches, month buttons, and the floating upload button.
+const TARGETS = 'nav a, nav button, [role="switch"], [data-haptic], button[aria-label="Upload material"]';
 
 /** A tiny buzz on touch screens. Android supports this; iPhone browsers don't. */
 export function Haptics() {

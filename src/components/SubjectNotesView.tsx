@@ -514,7 +514,7 @@ export function SubjectNotesView() {
                       item.id === freshId ? { opacity: 0 } : false
                     }
                     animate={{ opacity: 1 }}
-                    transition={{ duration: 0.12 }}
+                    transition={{ duration: 0.18 }}
                     onClick={(event) => {
                       // The buttons on the card do their own thing; so does dragging to select text.
                       if ((event.target as HTMLElement).closest('[data-card-action]'))
@@ -791,7 +791,7 @@ export function SubjectNotesView() {
         initial={reduceMotion ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
         whileTap={{ scale: 0.9 }}
-        transition={{ duration: 0.12 }}
+        transition={{ duration: 0.18 }}
         type="button"
         onClick={() => setUploadOpen(true)}
         aria-label="Upload material"

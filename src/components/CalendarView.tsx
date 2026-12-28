@@ -4,6 +4,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   CalendarClock,
   CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
   FileWarning,
   FlaskConical,
   GraduationCap,
@@ -302,7 +304,7 @@ export function CalendarView() {
                     initial={{ opacity: 0, y: reduceMotion ? 0 : -10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: reduceMotion ? 0 : 10 }}
-                    transition={{ duration: 0.12, ease: 'easeOut' }}
+                    transition={{ duration: 0.18, ease: 'easeOut' }}
                   >
                     {new Date(view.year, view.month, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
                   </motion.span>
@@ -310,19 +312,22 @@ export function CalendarView() {
               </h2>
               <div className="flex shrink-0 items-center gap-1 sm:gap-2">
                 {[
-                  { label: '‹', aria: 'Previous month', onClick: () => shiftMonth(-1) },
+                  { label: <ChevronLeft className="w-[18px] h-[18px]" aria-hidden="true" />, aria: 'Previous month', onClick: () => shiftMonth(-1) },
                   { label: 'Today', aria: 'Go to today', onClick: () => showDay(today) },
-                  { label: '›', aria: 'Next month', onClick: () => shiftMonth(1) },
+                  { label: <ChevronRight className="w-[18px] h-[18px]" aria-hidden="true" />, aria: 'Next month', onClick: () => shiftMonth(1) },
                 ].map((b) => (
-                  <button
+                  <motion.button
                     key={b.aria}
                     type="button"
+                    data-haptic
+                    whileTap={{ scale: reduceMotion ? 1 : 0.86 }}
+                    transition={{ type: 'spring', stiffness: 500, damping: 22 }}
                     aria-label={b.aria}
                     onClick={b.onClick}
-                    className="min-w-8 h-8 px-2 rounded border border-light-outline-variant font-label text-label-md text-light-on-surface hover:bg-light-surface-container-low transition-colors"
+                    className="inline-flex items-center justify-center min-w-10 h-10 sm:min-w-8 sm:h-8 px-2 rounded border border-light-outline-variant font-label text-label-md text-light-on-surface select-none touch-manipulation [@media(hover:hover)]:hover:bg-light-surface-container-low active:bg-light-secondary-container active:border-light-secondary transition-colors duration-300 active:duration-0"
                   >
                     {b.label}
-                  </button>
+                  </motion.button>
                 ))}
               </div>
             </div>
@@ -370,15 +375,15 @@ export function CalendarView() {
                     initial="enter"
                     animate="center"
                     exit="exit"
-                    transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-                    className="grid w-full grid-cols-7 auto-rows-fr"
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                    className="grid w-full grid-cols-7 auto-rows-[3.75rem] sm:auto-rows-[7rem]"
                   >
                 {monthGrid(view.year, view.month).map(({ key, day, inMonth }) => {
                   if (!inMonth)
                     return (
                       <div
                         key={key}
-                        className="min-w-0 min-h-12 sm:min-h-20 p-1 sm:p-2 border-r border-b border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant font-display text-title-md text-center tabular-nums"
+                        className="min-w-0 overflow-hidden p-1 sm:p-2 border-r border-b border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant font-display text-title-md text-center tabular-nums"
                       >
                         {day}
                       </div>
@@ -395,7 +400,7 @@ export function CalendarView() {
                         setSelectedDay(key);
                         setDayPopupOpen(true);
                       }}
-                      className={`min-w-0 min-h-12 sm:min-h-20 p-1 sm:p-2 border-r border-b border-light-outline-variant text-left flex flex-col gap-1 transition-colors duration-100 ${
+                      className={`min-w-0 overflow-hidden p-1 sm:p-2 border-r border-b border-light-outline-variant text-left flex flex-col gap-1 transition-colors duration-100 ${
                         isToday
                           ? 'bg-pale-sky'
                           : isSelected
@@ -532,7 +537,7 @@ export function CalendarView() {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 0.12 }}
+            transition={{ duration: 0.18 }}
             className="w-full max-w-sm max-h-[80dvh] overflow-y-auto overscroll-contain bg-light-surface-container-lowest border border-light-outline-variant rounded p-5 flex flex-col gap-4 shadow-lg"
           >
             <div className="flex items-start justify-between gap-3 border-b border-light-outline-variant pb-3">

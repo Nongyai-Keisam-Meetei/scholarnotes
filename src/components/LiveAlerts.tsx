@@ -37,7 +37,7 @@ export function LiveAlerts({ alerts, onDismiss }: LiveAlertsProps) {
             initial={reduceMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.12 }}
+            transition={{ duration: 0.18 }}
             className="pointer-events-auto flex items-start gap-3 rounded border border-light-outline-variant border-l-4 border-l-light-secondary bg-light-surface-container-lowest px-3.5 py-3 shadow-lg"
           >
             <span className="mt-0.5 shrink-0 text-light-secondary">

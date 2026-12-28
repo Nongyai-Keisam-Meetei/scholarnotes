@@ -91,7 +91,7 @@ export function ClassDialog({ day, editing, courses, classes, onSave, onClose }:
         onSubmit={handleSubmit}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.12 }}
+        transition={{ duration: 0.18 }}
         className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-light-surface-container-lowest border border-light-outline-variant rounded p-5 sm:p-6 flex flex-col gap-4 shadow-lg"
       >
         <div className="flex items-start justify-between gap-3">

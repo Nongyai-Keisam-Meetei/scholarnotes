@@ -1,4 +1,5 @@
 import { Logo } from './Logo';
+import { FilledTabIcon } from './FilledTabIcon';
 import { dateKey, eventDate, eventEnd, formatShortDate } from '@/lib/dates';
 import { Link } from '@tanstack/react-router';
 import { useNavigate } from '@tanstack/react-router';
@@ -400,7 +401,7 @@ export function AppShell({
       <motion.main
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.12 }}
+        transition={{ duration: 0.18 }}
         className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-28 sm:pb-28 lg:pb-24 flex flex-col gap-6"
       >
         {children}
@@ -422,8 +423,9 @@ export function AppShell({
           >
             <span className="block w-12 h-full rounded-full bg-light-secondary-container" />
           </motion.li>
-          {mobileTabs.map((tab) => {
+          {mobileTabs.map((tab, index) => {
             const isActive = activeNav === tab.key;
+            const isLit = index === activeTabIndex;
             return (
               <li key={tab.key} className="min-w-0">
                 <Link
@@ -431,7 +433,7 @@ export function AppShell({
                   aria-current={isActive ? 'page' : undefined}
                   aria-label={unread[tab.key] ? `${tab.label}, ${unread[tab.key]} unread` : undefined}
                   className={`relative flex flex-col items-center gap-1 pt-2 pb-2 min-h-14 transition-colors duration-200 ${
-                    isActive
+                    isLit
                       ? 'text-light-secondary'
                       : 'text-light-on-surface-variant'
                   }`}
@@ -442,7 +444,7 @@ export function AppShell({
                     animate={{ scale: isActive ? 1.08 : 1, y: isActive ? -1 : 0 }}
                     transition={{ type: 'spring', stiffness: 420, damping: 26 }}
                   >
-                    {tab.icon}
+                    {isLit ? <FilledTabIcon tab={tab.key} /> : tab.icon}
                     {Boolean(unread[tab.key]) && (
                       <span
                         aria-hidden="true"

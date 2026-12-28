@@ -126,7 +126,7 @@ export function UploadMaterialModal({
       <motion.form
         initial={reduceMotion ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.12 }}
+        transition={{ duration: 0.18 }}
         onSubmit={handlePublish}
         className="relative overflow-hidden bg-light-surface-container-lowest border border-light-outline-variant rounded w-full max-w-md p-6 flex flex-col gap-5 shadow-lg"
       >

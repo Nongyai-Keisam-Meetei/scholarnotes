@@ -110,7 +110,7 @@ export function AuthView() {
       <motion.main
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.12 }}
+        transition={{ duration: 0.18 }}
         className="w-full max-w-md flex flex-col gap-8"
       >
         <div className="flex flex-col items-center text-center gap-3">

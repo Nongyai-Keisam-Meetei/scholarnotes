@@ -56,8 +56,8 @@ export function eventEnd(ev: Pick<CalendarEvent, 'date' | 'day' | 'endDate'>): s
 /** Cells for a Sunday-first month grid, padded to whole weeks. `month` is 0-based. */
 export function monthGrid(year: number, month: number) {
   const lead = new Date(year, month, 1).getDay();
-  const days = new Date(year, month + 1, 0).getDate();
-  const cells = Math.ceil((lead + days) / 7) * 7;
+  // Always six weeks, so the calendar keeps one height from month to month.
+  const cells = 42;
   return Array.from({ length: cells }, (_, i) => {
     const d = new Date(year, month, i - lead + 1);
     return { key: dateKey(d), day: d.getDate(), inMonth: d.getMonth() === month };

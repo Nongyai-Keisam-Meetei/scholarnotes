@@ -8,7 +8,7 @@ describe('calendar dates', () => {
   it('builds December 2026 starting on a Tuesday', () => {
     const grid = monthGrid(2026, 11);
     expect(grid[2]).toEqual({ key: '2026-12-01', day: 1, inMonth: true });
-    expect(grid).toHaveLength(35);
+    expect(grid).toHaveLength(42);
   });
   it('handles leap years', () => {
     expect(monthGrid(2028, 1).filter((c) => c.inMonth)).toHaveLength(29);

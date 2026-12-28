@@ -170,7 +170,7 @@ export function UnifiedSearchModal() {
     <motion.div
       initial={reduceMotion ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.12 }}
+      transition={{ duration: 0.18 }}
       className="fixed inset-0 z-50 bg-light-inverse-surface/50 flex items-start justify-center p-4 pt-16 sm:pt-24"
       role="dialog"
       aria-modal="true"
@@ -182,7 +182,7 @@ export function UnifiedSearchModal() {
       <motion.div
         initial={reduceMotion ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.12 }}
+        transition={{ duration: 0.18 }}
         className="bg-light-surface-container-lowest border border-light-outline-variant rounded w-full max-w-2xl overflow-hidden flex flex-col shadow-lg"
       >
         <div className="relative flex items-center gap-3 px-4 py-3 border-b border-light-outline-variant">
