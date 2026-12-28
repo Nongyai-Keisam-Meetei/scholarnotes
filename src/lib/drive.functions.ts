@@ -16,13 +16,14 @@ import {
 
 const fields = z.object({
   subject: z.string().min(1).max(40),
-  category: z.enum(['notes', 'slides', 'books', 'misc']),
+  category: z.enum(['notes', 'pyq', 'slides', 'books', 'misc']),
   title: z.string().trim().max(200),
   uploaderName: z.string().trim().max(100),
 });
 
 const BADGES = {
   notes: { label: 'Class Notes', tone: 'secondary' },
+  pyq: { label: 'PYQ', tone: 'neutral' },
   slides: { label: 'Lecture Slides', tone: 'slides' },
   books: { label: 'Reference PDF', tone: 'neutral' },
   misc: { label: 'Miscellaneous', tone: 'neutral' },

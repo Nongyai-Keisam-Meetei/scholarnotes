@@ -104,24 +104,42 @@ export function AttendanceChart({ rows }: { rows: AttendanceBar[] }) {
       </div>
 
       {/* Larger screens have room to show every course's details at once. */}
-      <ul className="hidden sm:grid sm:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-3 border-t border-light-outline-variant pt-4">
+      <ul className="hidden sm:grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3 border-t border-light-outline-variant pt-4">
         {rows.map((r) => (
-          <li key={r.code} className="min-w-0">
-            <p className="font-label text-label-md text-light-on-surface truncate">
-              {r.link ? (
-                <Link to="/subject-notes" search={{ subject: r.link }} className="hover:underline">
-                  {r.code} · {r.name}
-                </Link>
-              ) : (
-                `${r.code} · ${r.name}`
-              )}
-            </p>
-            <p className="font-mono text-label-sm text-light-on-surface-variant">
-              {r.attended}/{r.total} attended
-            </p>
-            <p className={`font-body text-body-sm ${needsClasses(r) ? 'text-light-error' : 'text-light-secondary'}`}>
-              {attendanceHint(r.attended, r.total)}
-            </p>
+          <li key={r.code} className="min-w-0 flex flex-col gap-3 rounded border border-light-outline-variant p-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-mono text-label-sm text-light-on-surface-variant">{r.code}</p>
+                <p className="font-title text-title-md text-light-on-surface truncate" title={r.name}>
+                  {r.link ? (
+                    <Link to="/subject-notes" search={{ subject: r.link }} className="hover:underline">
+                      {r.name}
+                    </Link>
+                  ) : (
+                    r.name
+                  )}
+                </p>
+              </div>
+              <span
+                className={`shrink-0 font-headline text-title-lg tabular-nums ${needsClasses(r) ? 'text-light-error' : 'text-light-on-surface'}`}
+              >
+                {r.total ? `${percent(r)}%` : '–'}
+              </span>
+            </div>
+            <div className="h-1.5 rounded-full bg-light-surface-container overflow-hidden" aria-hidden="true">
+              <div
+                className={`h-full rounded-full ${needsClasses(r) ? 'bg-light-error' : 'bg-light-secondary'}`}
+                style={{ width: `${percent(r)}%` }}
+              />
+            </div>
+            <div className="mt-auto flex flex-col gap-0.5">
+              <p className="font-mono text-label-sm text-light-on-surface-variant tabular-nums">
+                {r.attended} of {r.total} classes attended
+              </p>
+              <p className={`font-body text-body-sm ${needsClasses(r) ? 'text-light-error' : 'text-light-secondary'}`}>
+                {attendanceHint(r.attended, r.total)}
+              </p>
+            </div>
           </li>
         ))}
       </ul>

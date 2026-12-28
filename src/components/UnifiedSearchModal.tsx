@@ -62,7 +62,7 @@ export function UnifiedSearchModal() {
       scope: 'notes',
       title: r.title,
       subtitle: r.meta,
-      badge: r.category === 'books' ? 'Book' : r.category === 'misc' || r.externalUrl ? r.badgeLabel : 'PDF',
+      badge: r.category === 'pyq' ? 'PYQ' : r.category === 'books' ? 'Book' : r.category === 'misc' || r.externalUrl ? r.badgeLabel : 'PDF',
       badgeClass:
         r.category === 'books'
           ? 'bg-icy-blue text-light-on-tertiary-container'

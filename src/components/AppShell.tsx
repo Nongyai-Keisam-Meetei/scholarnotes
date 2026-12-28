@@ -166,10 +166,9 @@ export function AppShell({
       </header>
 
       {/* Persistent Side Navigation (desktop) */}
-      <aside className="hidden lg:flex lg:sticky lg:top-0 lg:self-start w-60 shrink-0 h-screen overflow-y-auto bg-light-surface-container-low border-r border-light-outline-variant flex-col p-5 gap-6">
-        <div className="flex flex-col gap-6">
+      <aside className="hidden lg:flex lg:sticky lg:top-0 lg:self-start w-60 shrink-0 h-screen bg-light-surface-container-low border-r border-light-outline-variant flex-col p-5 gap-4">
           {/* Brand Mark */}
-          <Link to="/" className="flex items-center gap-3 group">
+          <Link to="/" className="flex shrink-0 items-center gap-3 group">
             <Logo className="w-9 h-9" />
             <div className="min-w-0">
               <div className="font-headline text-title-md text-light-on-surface leading-tight">
@@ -181,8 +180,96 @@ export function AppShell({
             </div>
           </Link>
 
-          {/* Profile, at the top so it is in view without scrolling */}
-          <div className="pb-4 border-b border-light-outline-variant flex flex-col gap-3">
+        {/* Only this middle part scrolls when the window is short. */}
+        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin flex flex-col gap-6">
+          {/* Primary Navigation */}
+          <nav
+            aria-label="Primary"
+            className="flex flex-col gap-1"
+          >
+            {navItems.map((item) => {
+              const isActive = activeNav === item.key;
+              return (
+                <Link
+                  key={item.key}
+                  to={item.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded transition-colors duration-100 whitespace-nowrap shrink-0 ${
+                    isActive
+                      ? 'bg-light-secondary text-light-on-secondary'
+                      : 'text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface'
+                  }`}
+                >
+                  {item.icon}
+                  <span className="font-label text-label-lg whitespace-nowrap">
+                    {item.label}
+                  </span>
+                </Link>
+              );
+            })}
+
+          </nav>
+
+          {showSidebarWidgets && (
+            <>
+              {/* Subjects from the weekly timetable */}
+              <div className="hidden lg:flex shrink-0 flex-col gap-2 pt-4 border-t border-light-outline-variant">
+                <div className="flex items-center justify-between px-1">
+                  <span className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
+                    Subjects
+                  </span>
+                  <Link
+                    to="/subject-notes"
+                    className="font-label text-label-sm text-light-secondary hover:underline"
+                  >
+                    All
+                  </Link>
+                </div>
+                <div className="flex flex-col gap-1">
+                  {pinnedSubjects.map((sub) => (
+                    <Link
+                      key={sub.code}
+                      to="/subject-notes" search={{ subject: sub.code }}
+                      className="flex items-center justify-between px-2.5 py-1.5 rounded hover:bg-light-surface-container transition-colors"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <SubjectIcon
+                          name={sub.icon}
+                          className="w-4 h-4 text-light-secondary shrink-0"
+                        />
+                        <span className="font-label text-label-md text-light-on-surface truncate">
+                          {sub.sidebarLabel}
+                        </span>
+                      </div>
+                      <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums">
+                        {getSubjectFileCount(sub.code)}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+
+              {/* Upcoming Deadlines Widget */}
+              <div className="hidden lg:flex shrink-0 flex-col gap-2.5 bg-light-surface-container-lowest border border-light-outline-variant rounded p-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
+                    Due soon
+                  </span>
+                  <Link
+                    to="/calendar"
+                    className="font-label text-label-sm text-light-secondary hover:underline"
+                  >
+                    Calendar
+                  </Link>
+                </div>
+                <DueSoon />
+              </div>
+            </>
+          )}
+        </div>
+
+          {/* Profile, pinned to the bottom so it is always in view */}
+          <div className="shrink-0 pt-4 border-t border-light-outline-variant flex flex-col gap-3">
             {activeNav === 'profile' ? (
               <Link
                 to="/profile"
@@ -240,93 +327,6 @@ export function AppShell({
               </div>
             )}
           </div>
-
-          {/* Primary Navigation */}
-          <nav
-            aria-label="Primary"
-            className="flex flex-col gap-1"
-          >
-            {navItems.map((item) => {
-              const isActive = activeNav === item.key;
-              return (
-                <Link
-                  key={item.key}
-                  to={item.href}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded transition-colors duration-100 whitespace-nowrap shrink-0 ${
-                    isActive
-                      ? 'bg-light-secondary text-light-on-secondary'
-                      : 'text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface'
-                  }`}
-                >
-                  {item.icon}
-                  <span className="font-label text-label-lg whitespace-nowrap">
-                    {item.label}
-                  </span>
-                </Link>
-              );
-            })}
-
-          </nav>
-
-          {showSidebarWidgets && (
-            <>
-              {/* Subjects from the weekly timetable */}
-              <div className="hidden lg:flex flex-col gap-2 pt-4 border-t border-light-outline-variant">
-                <div className="flex items-center justify-between px-1">
-                  <span className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-                    Subjects
-                  </span>
-                  <Link
-                    to="/subject-notes"
-                    className="font-label text-label-sm text-light-secondary hover:underline"
-                  >
-                    All
-                  </Link>
-                </div>
-                <div className="flex flex-col gap-1">
-                  {pinnedSubjects.map((sub) => (
-                    <Link
-                      key={sub.code}
-                      to="/subject-notes" search={{ subject: sub.code }}
-                      className="flex items-center justify-between px-2.5 py-1.5 rounded hover:bg-light-surface-container transition-colors"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <SubjectIcon
-                          name={sub.icon}
-                          className="w-4 h-4 text-light-secondary shrink-0"
-                        />
-                        <span className="font-label text-label-md text-light-on-surface truncate">
-                          {sub.sidebarLabel}
-                        </span>
-                      </div>
-                      <span className="font-mono text-label-sm text-light-on-surface-variant tabular-nums">
-                        {getSubjectFileCount(sub.code)}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-
-              {/* Upcoming Deadlines Widget */}
-              <div className="hidden lg:flex flex-col gap-2.5 bg-light-surface-container-lowest border border-light-outline-variant rounded p-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
-                    Due soon
-                  </span>
-                  <Link
-                    to="/calendar"
-                    className="font-label text-label-sm text-light-secondary hover:underline"
-                  >
-                    Calendar
-                  </Link>
-                </div>
-                <DueSoon />
-              </div>
-            </>
-          )}
-        </div>
-
       </aside>
 
       {/* Main Content Area with subtle route transition */}

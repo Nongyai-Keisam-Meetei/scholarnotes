@@ -904,6 +904,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
         { label: string; tone: ResourceItem['badgeTone'] }
       > = {
         notes: { label: 'Class Notes', tone: 'secondary' },
+        pyq: { label: 'PYQ', tone: 'neutral' },
         slides: { label: 'Lecture Slides', tone: 'slides' },
         books: { label: 'Reference PDF', tone: 'neutral' },
         misc: { label: 'Website', tone: 'website' },

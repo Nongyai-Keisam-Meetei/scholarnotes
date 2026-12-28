@@ -61,7 +61,7 @@ export interface Course {
   faculty: string;
 }
 
-export type ResourceCategory = 'notes' | 'slides' | 'books' | 'misc';
+export type ResourceCategory = 'notes' | 'pyq' | 'slides' | 'books' | 'misc';
 
 /** One image of an image set shared as a single note. */
 export interface SharedImage {

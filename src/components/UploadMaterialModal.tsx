@@ -235,6 +235,7 @@ export function UploadMaterialModal({
               className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface focus:border-light-secondary focus:outline-none"
             >
               <option value="notes">Class Notes (Community)</option>
+              <option value="pyq">Previous Year Questions (PYQ)</option>
               <option value="slides">Lecture Slides (PDF)</option>
               <option value="books">Reference Book (PDF)</option>
               <option value="video">YouTube video</option>

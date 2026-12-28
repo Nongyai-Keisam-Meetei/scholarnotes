@@ -179,6 +179,7 @@ export function SubjectNotesView() {
   const categoryTabs: { key: CategoryFilter; label: string }[] = [
     { key: 'all', label: 'All' },
     { key: 'notes', label: 'Class Notes' },
+    { key: 'pyq', label: 'PYQs' },
     { key: 'slides', label: 'Lecture Slides' },
     { key: 'books', label: 'Reference Books' },
     { key: 'misc', label: 'Miscellaneous' },
