@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { WifiOff } from 'lucide-react';
 
-const PAGES = ['/', '/subject-notes', '/calendar', '/notice-board', '/profile'] as const;
+const PAGES = ['/', '/subject-notes', '/calendar', '/notice-board', '/profile', '/syllabus'] as const;
 
 function subscribe(onChange: () => void) {
   window.addEventListener('online', onChange);
@@ -28,9 +28,18 @@ export function OfflineSupport() {
       // Files fetched before the service worker took over still need saving.
       const urls = performance.getEntriesByType('resource').map((entry) => entry.name);
       registration.active?.postMessage({ type: 'cache', urls });
+      // Save the whole app; only files that are new since last time are downloaded.
+      registration.active?.postMessage({ type: 'sync' });
+      // Ask the browser not to clear the saved copy when space runs low.
+      void navigator.storage?.persist?.();
     };
     const timer = setTimeout(() => void prepare().catch(console.error), 800);
-    return () => clearTimeout(timer);
+    const resync = () => navigator.serviceWorker?.controller?.postMessage({ type: 'sync' });
+    window.addEventListener('online', resync);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('online', resync);
+    };
   }, [router]);
 
   if (online) return null;

@@ -5,6 +5,16 @@ import tailwindcss from "@tailwindcss/vite";
 import tsConfigPaths from "vite-tsconfig-paths";
 import { nitro } from "nitro/vite";
 
+// Lists every built browser file, so the service worker can save all of them for offline use.
+const assetList = () => ({
+  name: "asset-list",
+  applyToEnvironment: (environment: { name: string }) => environment.name === "client",
+  generateBundle(this: { emitFile: (file: { type: "asset"; fileName: string; source: string }) => void }, _: unknown, bundle: Record<string, unknown>) {
+    const files = Object.keys(bundle).filter((f) => f.startsWith("assets/") && !f.endsWith(".map"));
+    this.emitFile({ type: "asset", fileName: "asset-list.json", source: JSON.stringify(files.map((f) => `/${f}`)) });
+  },
+});
+
 export default defineConfig(({ command, mode }) => {
   if (command === "serve") {
     // Make server-only variables from .env (e.g. GOOGLE_CLIENT_SECRET) available to server functions
@@ -22,6 +32,7 @@ export default defineConfig(({ command, mode }) => {
       tanstackStart({ server: { entry: "server" } }),
       ...(command === "build" ? [nitro()] : []),
       viteReact(),
+      assetList(),
     ],
   };
 });

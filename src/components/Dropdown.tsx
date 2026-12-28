@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import * as Select from '@radix-ui/react-select';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 
@@ -29,8 +30,20 @@ export function Dropdown({
   required?: boolean;
   autoFocus?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
+  const closedAt = useRef(0);
+  // On touch screens, the tap that closes the list can also reach the trigger and open it
+  // again, so an open request straight after a close is ignored.
+  const changeOpen = (next: boolean) => {
+    if (next && Date.now() - closedAt.current < 400) return;
+    if (!next) closedAt.current = Date.now();
+    setOpen(next);
+  };
+
   return (
     <Select.Root
+      open={open}
+      onOpenChange={changeOpen}
       value={value}
       // Radix can report an empty value from its hidden form field; no option here is empty.
       onValueChange={(next) => next && onChange(next)}
@@ -39,6 +52,8 @@ export function Dropdown({
       <Select.Trigger
         aria-label={label}
         autoFocus={autoFocus}
+        // The guard above is for taps only; keys can reopen the list straight away.
+        onKeyDown={() => (closedAt.current = 0)}
         className={`group flex items-center justify-between gap-2 rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-left text-body-md text-light-on-surface cursor-pointer hover:border-light-secondary focus-visible:border-light-secondary focus-visible:outline-none data-[state=open]:border-light-secondary data-[placeholder]:text-light-on-surface-variant ${className}`}
       >
         <span className="min-w-0 truncate">

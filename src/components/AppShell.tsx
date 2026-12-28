@@ -211,7 +211,7 @@ export function AppShell({
         </div>
 
         {/* Only this middle part scrolls when the window is short. */}
-        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin flex flex-col gap-6">
+        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none flex flex-col gap-6">
           {/* Primary Navigation */}
           <nav
             aria-label="Primary"

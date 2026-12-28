@@ -124,13 +124,7 @@ export function SubjectNotesView() {
   }, []);
   useOpenItem(search.item, resources, showFromSearch);
 
-  const selectItem = (id: string) => {
-    setSelectedId(id);
-    // On phones the preview sits below the list, so bring it into view.
-    if (window.matchMedia('(max-width: 1023px)').matches) {
-      previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
+  const selectItem = (id: string) => setSelectedId(id);
 
   // Arriving from a syllabus topic: show its notes by searching for it.
   const [prevTopic, setPrevTopic] = useState<string | null>(null);
@@ -700,7 +694,7 @@ export function SubjectNotesView() {
         <section
           aria-label="Document preview"
           ref={previewRef}
-          className="lg:col-span-5 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto scrollbar-thin scroll-mt-20 min-w-0 bg-light-surface-container-lowest border border-light-outline-variant rounded p-5 flex flex-col gap-4"
+          className="hidden lg:col-span-5 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto scrollbar-thin scroll-mt-20 min-w-0 bg-light-surface-container-lowest border border-light-outline-variant rounded p-5 lg:flex flex-col gap-4"
         >
           {previewItem ? (
             <>

@@ -12,6 +12,15 @@ import { normalizeCode } from '@/lib/weekly-schedule';
 
 const card = 'rounded border border-light-outline-variant bg-light-surface-container-lowest p-4 sm:p-5';
 const heading = 'font-headline text-title-md text-light-on-surface';
+const enter = 'animate-in fade-in-0 slide-in-from-bottom-3 duration-500 fill-mode-backwards motion-reduce:animate-none';
+
+/** A topic's description as separate points, split at semicolons and sentence ends. */
+const points = (detail: string) =>
+  detail
+    .split(/;\s*|\.\s+(?=[A-Z])/)
+    .map((part) => part.trim().replace(/\.$/, ''))
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1));
 
 export function SyllabusView() {
   const { courses, resources, study, toggleTopic, semester } = useScholar();
@@ -39,13 +48,14 @@ export function SyllabusView() {
 
   return (
     <AppShell activeNav="syllabus">
-      <header className="flex flex-col gap-1 border-b border-light-outline-variant pb-6">
+      <header className={`${enter} flex flex-col gap-1 border-b border-light-outline-variant pb-6`}>
         <p className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
           B.Tech CSE · 2024 curriculum
         </p>
         <h1 className="font-headline text-headline-lg text-light-on-surface">Syllabus</h1>
       </header>
 
+      <div className={`${enter} delay-75`}>
       <Dropdown
         label="Subject"
         value={code}
@@ -53,6 +63,7 @@ export function SyllabusView() {
         groups={groups}
         className="w-full max-w-xl"
       />
+      </div>
 
       {!syllabus ? (
         <EmptyState
@@ -61,7 +72,7 @@ export function SyllabusView() {
           body={`${name} has no detailed syllabus in the curriculum document.`}
         />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div key={code} className={`${enter} delay-150 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start`}>
           <section aria-label="Topics" className={`${card} lg:col-span-8 flex flex-col gap-2`}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className={heading}>{name}</h2>
@@ -88,7 +99,13 @@ export function SyllabusView() {
                     />
                     <div className="min-w-0">
                       <p className="font-title text-title-md text-light-on-surface">{topic}</p>
-                      {detail && <p className="font-body text-body-sm text-light-on-surface-variant">{detail}</p>}
+                      {detail && (
+                        <ul className="mt-2 mb-1 flex max-w-prose list-disc flex-col gap-1.5 pl-4 font-body text-body-md leading-relaxed text-light-on-surface marker:text-light-secondary">
+                          {points(detail).map((point, i) => (
+                            <li key={i}>{point}</li>
+                          ))}
+                        </ul>
+                      )}
                       {tagged > 0 && (
                         <Link
                           to="/subject-notes"

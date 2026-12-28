@@ -13,10 +13,32 @@ function isAppFile(url) {
 async function save(key, response) {
   const cache = await caches.open(CACHE);
   await cache.put(key, response);
-  // Each deploy brings new file names, so drop the oldest ones.
-  const keys = await cache.keys();
-  const old = keys.filter((k) => new URL(k.url).pathname.startsWith('/assets/'));
-  await Promise.all(old.slice(0, Math.max(0, old.length - 150)).map((k) => cache.delete(k)));
+}
+
+// Downloads every app file listed by the build. Files already saved are skipped, and files
+// from older builds are removed only once all the new ones have arrived.
+async function sync() {
+  const listed = await fetch('/asset-list.json', { cache: 'no-store' });
+  if (!listed.ok) return;
+  const files = await listed.json();
+  const cache = await caches.open(CACHE);
+  const saved = new Set((await cache.keys()).map((k) => new URL(k.url).pathname));
+  const missing = files.filter((path) => !saved.has(path));
+  const results = await Promise.allSettled(missing.map((path) => cache.add(path)));
+  const complete = results.every((r) => r.status === 'fulfilled');
+  // A new build also means new page HTML.
+  await Promise.allSettled(
+    [...PAGES, ...ICONS]
+      .filter((path) => missing.length > 0 || !saved.has(path))
+      .map((path) => cache.add(path))
+  );
+  if (!complete) return;
+  const keep = new Set(files);
+  const old = (await cache.keys()).filter((k) => {
+    const { pathname } = new URL(k.url);
+    return pathname.startsWith('/assets/') && !keep.has(pathname);
+  });
+  await Promise.all(old.map((k) => cache.delete(k)));
 }
 
 self.addEventListener('install', (event) => {
@@ -63,6 +85,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('message', (event) => {
+  if (event.data?.type === 'sync') return event.waitUntil(sync());
   if (event.data?.type !== 'cache' || !Array.isArray(event.data.urls)) return;
   event.waitUntil(
     Promise.allSettled(
