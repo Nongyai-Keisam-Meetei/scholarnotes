@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { useNavigate } from '@tanstack/react-router';
 import { motion } from 'motion/react';
 import {
+  BookOpen,
   Calendar,
   ChevronRight,
   FolderOpen,
@@ -24,6 +25,7 @@ export type ActiveNav =
   | 'subject-notes'
   | 'notice-board'
   | 'calendar'
+  | 'syllabus'
   | 'profile';
 
 /** The bottom-menu tab shown last, so the highlight can slide from it when the screen changes. */
@@ -75,7 +77,7 @@ export function AppShell({
   };
 
   const navItems: {
-    key: Exclude<ActiveNav, 'profile'>;
+    key: Exclude<ActiveNav, 'profile' | 'syllabus'>;
     label: string;
     href: '/' | '/subject-notes' | '/notice-board' | '/calendar';
     icon: React.ReactNode;
@@ -106,7 +108,7 @@ export function AppShell({
     },
   ];
 
-  const mobileLabels: Record<Exclude<ActiveNav, 'profile'>, string> = {
+  const mobileLabels: Record<Exclude<ActiveNav, 'profile' | 'syllabus'>, string> = {
     dashboard: 'Home',
     'subject-notes': 'Notes',
     'notice-board': 'Notices',
@@ -134,7 +136,8 @@ export function AppShell({
 
   const activeTabIndex = Math.max(
     0,
-    mobileTabs.findIndex((tab) => tab.key === activeNav)
+    // The syllabus is opened from Notes on phones, so that tab stays lit.
+    mobileTabs.findIndex((tab) => tab.key === (activeNav === 'syllabus' ? 'subject-notes' : activeNav))
   );
   const previousTabIndex = lastMobileTabIndex ?? activeTabIndex;
   useEffect(() => {
@@ -207,7 +210,18 @@ export function AppShell({
                 </Link>
               );
             })}
-
+            <Link
+              to="/syllabus"
+              aria-current={activeNav === 'syllabus' ? 'page' : undefined}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded transition-colors duration-100 whitespace-nowrap shrink-0 ${
+                activeNav === 'syllabus'
+                  ? 'bg-light-secondary text-light-on-secondary'
+                  : 'text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface'
+              }`}
+            >
+              <BookOpen className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+              <span className="font-label text-label-lg">Syllabus</span>
+            </Link>
           </nav>
 
           {showSidebarWidgets && (

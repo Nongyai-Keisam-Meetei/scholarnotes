@@ -1,7 +1,7 @@
 // Service worker: keeps the app's own files for offline use, and shows push notifications.
 // Student data is never cached here.
 const CACHE = 'scholar-app-v1';
-const PAGES = ['/', '/subject-notes', '/calendar', '/notice-board', '/profile'];
+const PAGES = ['/', '/subject-notes', '/calendar', '/notice-board', '/profile', '/syllabus'];
 const ICONS = ['/icon-192.png', '/manifest.webmanifest'];
 const FONTS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 

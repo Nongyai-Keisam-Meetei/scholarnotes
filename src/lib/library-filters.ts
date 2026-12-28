@@ -115,7 +115,8 @@ export function filterResources(
       (!q ||
         item.title.toLowerCase().includes(q) ||
         item.meta.toLowerCase().includes(q) ||
-        item.badgeLabel.toLowerCase().includes(q))
+        item.badgeLabel.toLowerCase().includes(q) ||
+        Boolean(item.topic?.toLowerCase().includes(q)))
   );
 }
 

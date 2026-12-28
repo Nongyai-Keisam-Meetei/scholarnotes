@@ -7,6 +7,8 @@ import type { UploadProgress } from '@/lib/upload-progress';
 import { CameraCapture } from './CameraCapture';
 import { isYouTubeUrl, safeUrl } from '@/lib/links';
 import { useScholar } from './ScholarProvider';
+import { MAX_TOPIC } from '@/lib/syllabus';
+import { SYLLABUS } from '@/lib/syllabus-data';
 
 interface UploadMaterialModalProps {
   open: boolean;
@@ -34,6 +36,7 @@ export function UploadMaterialModal({
   const [url, setUrl] = useState('');
   const isLink = category === 'video' || category === 'website';
   const [title, setTitle] = useState('');
+  const [topic, setTopic] = useState('');
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   // 'sending' and 'done' play the upload animation before the modal closes.
@@ -80,12 +83,13 @@ export function UploadMaterialModal({
     setProgress({ filesDone: 0, fileCount: selectedFiles.length, fraction: 0 });
     const id =
       category === 'video' || category === 'website'
-        ? await shareLink({ url, subject, title: title.trim() })
+        ? await shareLink({ url, subject, title: title.trim(), topic: topic.trim() })
         : await uploadResource({
             files: selectedFiles,
             subject,
             category,
             title: title.trim(),
+            topic: topic.trim(),
             onProgress: setProgress,
           });
     setProgress(null);
@@ -98,6 +102,7 @@ export function UploadMaterialModal({
       setTimeout(() => {
         setPhase('idle');
         setTitle('');
+        setTopic('');
         setSelectedFiles([]);
         setUrl('');
         onClose();
@@ -257,6 +262,25 @@ export function UploadMaterialModal({
               placeholder="e.g., Week 10 Problem Set Solutions"
               className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-secondary focus:outline-none"
             />
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-md text-light-on-surface">Topic (optional)</span>
+            {/* Suggests the syllabus topics; anything else can be typed. */}
+            <input
+              type="text"
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              list="upload-topics"
+              maxLength={MAX_TOPIC}
+              placeholder="e.g., Hashing"
+              className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-secondary focus:outline-none"
+            />
+            <datalist id="upload-topics">
+              {(SYLLABUS[subject]?.topics ?? []).map(([name]) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
           </label>
 
           {isLink ? (

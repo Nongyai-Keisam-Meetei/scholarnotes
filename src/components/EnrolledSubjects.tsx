@@ -6,6 +6,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { CourseDialog } from './CourseDialog';
 import { useScholar } from './ScholarProvider';
 import type { Course } from '@/lib/scholar-data';
+import { SEMESTER_ELECTIVES, coursesForSemester, hasSemesterSubjects } from '@/lib/curriculum';
 import { MAX_COURSES, codesIn, normalizeCode } from '@/lib/weekly-schedule';
 
 const iconButton =
@@ -13,15 +14,18 @@ const iconButton =
 
 /** Profile section: the subjects the student takes. Attendance is counted for these only. */
 export function EnrolledSubjects() {
-  const { courses, setCourses, weeklyClasses, subjects } = useScholar();
+  const { courses, setCourses, weeklyClasses, subjects, semester } = useScholar();
   // The card: adding a subject, or changing `editing`.
   const [dialog, setDialog] = useState<{ editing?: Course } | null>(null);
   const [removing, setRemoving] = useState<Course | null>(null);
+  const [loading, setLoading] = useState(false);
 
   const enrolled = new Set(courses.map((c) => normalizeCode(c.code)));
   const sorted = [...courses].sort((a, b) => normalizeCode(a.code).localeCompare(normalizeCode(b.code)));
   // Codes the timetable mentions that aren't enrolled, offered as one tap to add.
   const missing = [...new Set(weeklyClasses.flatMap((c) => codesIn(c.title)))].filter((code) => !enrolled.has(code));
+
+  const electives = (semester ? (SEMESTER_ELECTIVES[semester] ?? []) : []).filter((e) => !enrolled.has(e.code));
 
   const add = (course: Course): string | null => {
     if (courses.length >= MAX_COURSES) return `You can enroll in up to ${MAX_COURSES} subjects.`;
@@ -104,6 +108,35 @@ export function EnrolledSubjects() {
             </div>
           )}
 
+          {electives.length > 0 && (
+            <select
+              aria-label="Add an elective"
+              value=""
+              onChange={(event) => {
+                const picked = electives.find((e) => e.code === event.target.value);
+                if (picked) add({ ...picked, faculty: '' });
+              }}
+              className="w-full min-w-0 rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface"
+            >
+              <option value="">Add a Semester {semester} elective…</option>
+              {electives.map((e) => (
+                <option key={e.code} value={e.code}>
+                  {e.code} · {e.name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {semester && !hasSemesterSubjects(semester, courses) && (
+            <button
+              type="button"
+              onClick={() => setLoading(true)}
+              className="self-start font-label text-label-md text-light-secondary hover:underline"
+            >
+              Load Semester {semester} subjects
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setDialog({})}
@@ -117,6 +150,21 @@ export function EnrolledSubjects() {
 
       {/* The cards sit outside the fold, so closing it can't hide one. */}
       {dialog && <CourseDialog editing={dialog.editing} onSave={save} onClose={() => setDialog(null)} />}
+
+      <AnimatePresence>
+        {loading && semester && (
+          <ConfirmDialog
+            title={`Load Semester ${semester} subjects?`}
+            message="They replace your enrolled list, including any electives. Attendance marks you already made are kept."
+            confirmLabel="Load"
+            onConfirm={() => {
+              setCourses(coursesForSemester(semester, courses));
+              setLoading(false);
+            }}
+            onCancel={() => setLoading(false)}
+          />
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {removing && (

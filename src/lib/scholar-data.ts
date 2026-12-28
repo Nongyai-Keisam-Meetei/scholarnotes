@@ -95,6 +95,8 @@ export interface ResourceItem {
   /** Set when several images were uploaded together: every image, in order. The first one is also `driveFileId`. */
   images?: SharedImage[];
   externalUrl?: string;
+  /** The syllabus topic this note covers. */
+  topic?: string;
   codeSnippet?: string | undefined;
   codeLanguage?: string | undefined;
   /** Set on notes students uploaded to the shared library: the uploader's account id. */

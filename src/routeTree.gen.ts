@@ -18,6 +18,7 @@ import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedNoticeBoardRouteImport } from './routes/_authenticated/notice-board'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedSubjectNotesRouteImport } from './routes/_authenticated/subject-notes'
+import { Route as AuthenticatedSyllabusRouteImport } from './routes/_authenticated/syllabus'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -65,6 +66,11 @@ const AuthenticatedSubjectNotesRoute =
     path: '/subject-notes',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedSyllabusRoute = AuthenticatedSyllabusRouteImport.update({
+  id: '/syllabus',
+  path: '/syllabus',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -75,6 +81,7 @@ export interface FileRoutesByFullPath {
   '/notice-board': typeof AuthenticatedNoticeBoardRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/subject-notes': typeof AuthenticatedSubjectNotesRoute
+  '/syllabus': typeof AuthenticatedSyllabusRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
@@ -84,6 +91,7 @@ export interface FileRoutesByTo {
   '/notice-board': typeof AuthenticatedNoticeBoardRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/subject-notes': typeof AuthenticatedSubjectNotesRoute
+  '/syllabus': typeof AuthenticatedSyllabusRoute
   '/': typeof AuthenticatedIndexRoute
 }
 export interface FileRoutesById {
@@ -96,6 +104,7 @@ export interface FileRoutesById {
   '/_authenticated/notice-board': typeof AuthenticatedNoticeBoardRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/subject-notes': typeof AuthenticatedSubjectNotesRoute
+  '/_authenticated/syllabus': typeof AuthenticatedSyllabusRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
 }
 export interface FileRouteTypes {
@@ -109,6 +118,7 @@ export interface FileRouteTypes {
     | '/notice-board'
     | '/profile'
     | '/subject-notes'
+    | '/syllabus'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
@@ -118,6 +128,7 @@ export interface FileRouteTypes {
     | '/notice-board'
     | '/profile'
     | '/subject-notes'
+    | '/syllabus'
     | '/'
   id:
     | '__root__'
@@ -129,6 +140,7 @@ export interface FileRouteTypes {
     | '/_authenticated/notice-board'
     | '/_authenticated/profile'
     | '/_authenticated/subject-notes'
+    | '/_authenticated/syllabus'
     | '/_authenticated/'
   fileRoutesById: FileRoutesById
 }
@@ -204,6 +216,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSubjectNotesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/syllabus': {
+      id: '/_authenticated/syllabus'
+      path: '/syllabus'
+      fullPath: '/syllabus'
+      preLoaderRoute: typeof AuthenticatedSyllabusRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
@@ -212,6 +231,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedNoticeBoardRoute: typeof AuthenticatedNoticeBoardRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
   AuthenticatedSubjectNotesRoute: typeof AuthenticatedSubjectNotesRoute
+  AuthenticatedSyllabusRoute: typeof AuthenticatedSyllabusRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
 }
 
@@ -220,6 +240,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedNoticeBoardRoute: AuthenticatedNoticeBoardRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
   AuthenticatedSubjectNotesRoute: AuthenticatedSubjectNotesRoute,
+  AuthenticatedSyllabusRoute: AuthenticatedSyllabusRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
 }
 

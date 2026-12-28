@@ -1,5 +1,6 @@
 import { isImageFile, MAX_IMAGES_PER_SET } from './drive-files';
 import { safeUrl } from './links';
+import { MAX_TOPIC } from './syllabus';
 import type { ResourceItem, SharedImage } from './scholar-data';
 
 /** A row of the shared library as stored online. */
@@ -52,7 +53,7 @@ export function toResourceItem(
   const item = raw as ResourceItem;
   if (typeof item.title !== 'string' || typeof item.subject !== 'string')
     return null;
-  const { images: _rawImages, externalUrl: rawUrl, ...rest } = item;
+  const { images: _rawImages, externalUrl: rawUrl, topic: rawTopic, ...rest } = item;
   // Any student can write this JSON, so a link is only kept if it is a real web address.
   const externalUrl = safeUrl(rawUrl);
   const images = externalUrl ? undefined : cleanImages(_rawImages);
@@ -63,6 +64,7 @@ export function toResourceItem(
     ...(typeof rest.meta === 'string' ? { meta: rest.meta.replace('· Uploaded by ', '· by ') } : {}),
     ...(images ? { images } : {}),
     ...(externalUrl ? { externalUrl } : {}),
+    ...(typeof rawTopic === 'string' && rawTopic ? { topic: rawTopic.slice(0, MAX_TOPIC) } : {}),
     id: row.id,
     ownerId: row.uploader_id,
     updatedLabel: formatUpdatedLabel(row.created_at, now),

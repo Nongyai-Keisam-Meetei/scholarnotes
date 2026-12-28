@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Link } from '@tanstack/react-router';
-import { useSearch } from '@tanstack/react-router';
+
+import { Link, useSearch } from '@tanstack/react-router';
 import {
   Download,
   FileArchive,
@@ -13,6 +13,7 @@ import {
   Search,
   Trash2,
   FolderOpen,
+  BookOpen,
   SearchX,
 } from 'lucide-react';
 import { AppShell } from './AppShell';
@@ -131,6 +132,13 @@ export function SubjectNotesView() {
       previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
+
+  // Arriving from a syllabus topic: show its notes by searching for it.
+  const [prevTopic, setPrevTopic] = useState<string | null>(null);
+  if ((search.topic ?? null) !== prevTopic) {
+    setPrevTopic(search.topic ?? null);
+    if (search.topic) setQuery(search.topic);
+  }
 
   if (paramSubject !== prevParam) {
     setPrevParam(paramSubject);
@@ -290,6 +298,15 @@ export function SubjectNotesView() {
           </div>
         </div>
       </header>
+
+      <Link
+        to="/syllabus"
+        search={activeSubject === 'all' ? {} : { subject: activeSubject }}
+        className="self-start inline-flex items-center gap-2 font-label text-label-md text-light-secondary hover:underline"
+      >
+        <BookOpen className="w-4 h-4" aria-hidden="true" />
+        {activeSubject === 'all' ? 'Syllabus' : `${activeSubject} syllabus`}
+      </Link>
 
       {/* Search and filters, above the subject cards */}
       {resources.length > 0 && (
@@ -545,6 +562,11 @@ export function SubjectNotesView() {
                           <p className="font-mono text-body-sm text-light-on-surface-variant truncate">
                             {item.meta}
                           </p>
+                          {item.topic && (
+                            <p className="mt-1 max-w-full truncate font-mono text-label-sm text-light-secondary">
+                              # {item.topic}
+                            </p>
+                          )}
                         </div>
                         <div className="flex flex-col items-end gap-1 shrink-0">
                           <span

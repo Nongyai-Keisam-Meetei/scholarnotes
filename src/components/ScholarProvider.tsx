@@ -66,6 +66,7 @@ import {
   sanitizeCourses,
   sessionsForDate,
 } from '@/lib/weekly-schedule';
+import { EMPTY_STUDY, sanitizeStudy, type StudyRecord } from '@/lib/study';
 import { overallFraction, putWithProgress, type UploadProgress } from '@/lib/upload-progress';
 
 interface ScholarContextValue {
@@ -132,8 +133,12 @@ interface ScholarContextValue {
     title: string;
     onProgress?: (progress: UploadProgress) => void;
   }) => Promise<string | null>;
-  shareLink: (input: { url: string; subject: SubjectCode; title: string }) => Promise<string | null>;
+  shareLink: (input: { url: string; subject: SubjectCode; title: string; topic?: string }) => Promise<string | null>;
   isAdmin: boolean;
+  /** Grade points and ticked syllabus topics, private to the student. */
+  study: StudyRecord;
+  setGrade: (key: string, grade: number | null) => void;
+  toggleTopic: (key: string) => void;
   reportContent: (kind: 'note' | 'notice', id: string) => Promise<void>;
   setWeeklyClasses: (classes: WeeklyClass[]) => void;
   setCourses: (courses: Course[]) => void;
@@ -255,6 +260,23 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   const [sharedNotices, setSharedNotices] = useState<NoticeItem[]>([]);
   // Whose shared notes and notices have arrived from the server.
   const [sharedLoadedFor, setSharedLoadedFor] = useState<string | null>(null);
+  const [study, setStudy] = useState<StudyRecord>(EMPTY_STUDY);
+  const setGrade = useCallback((key: string, grade: number | null) => {
+    setStudy((prev) => {
+      const grades = { ...prev.grades };
+      if (grade === null) delete grades[key];
+      else grades[key] = grade;
+      return { ...prev, grades };
+    });
+  }, []);
+  const toggleTopic = useCallback((key: string) => {
+    setStudy((prev) => {
+      const topicsDone = { ...prev.topicsDone };
+      if (topicsDone[key]) delete topicsDone[key];
+      else topicsDone[key] = true;
+      return { ...prev, topicsDone };
+    });
+  }, []);
   // This student's own pin / RSVP choices per notice; private, saved with the workspace.
   const [noticeFlags, setNoticeFlags] = useState<Record<string, NoticeFlags>>(
     {}
@@ -379,6 +401,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       setRecentFiles(INITIAL_RECENT_FILES);
       if (!refreshing) setSharedNotices(readSnapshot<NoticeItem[]>('notices', userId) ?? []);
       setNoticeFlags({});
+      setStudy(EMPTY_STUDY);
       setCalendarEvents(INITIAL_CALENDAR_EVENTS);
       setChecklist(INITIAL_CHECKLIST);
       setPreferences(DEFAULT_PREFERENCES);
@@ -427,6 +450,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
         });
       }
       const ws = data.workspace;
+      if (isRecord(ws)) setStudy(sanitizeStudy(ws['study']));
       // Attendance is counted from the day the student first opens the app with a timetable.
       let startDefaulted = !isRecord(ws);
       if (isRecord(ws)) {
@@ -550,6 +574,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       noticeFlags,
       calendarEvents,
       checklist,
+      study,
     } as unknown as Json;
     const prefs = preferences as unknown as NonNullable<Json>;
     const generation = generationRef.current;
@@ -596,6 +621,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     noticeFlags,
     calendarEvents,
     checklist,
+    study,
     preferences,
     showToast,
   ]);
@@ -976,6 +1002,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       subject: SubjectCode;
       category: ResourceCategory;
       title: string;
+      topic?: string;
       onProgress?: (progress: UploadProgress) => void;
     }) => {
       const { files } = input;
@@ -1014,6 +1041,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
           category: input.category,
           title: input.title,
           uploaderName: displayName,
+          topic: input.topic,
         };
         const result =
           uploadedIds.length === 1
@@ -1043,7 +1071,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
 
   /** Adds a video or website to the shared library. No file goes to Drive. */
   const shareLink = useCallback(
-    async (input: { url: string; subject: SubjectCode; title: string }) => {
+    async (input: { url: string; subject: SubjectCode; title: string; topic?: string }) => {
       const url = safeUrl(input.url);
       if (!url || !userId) {
         showToast('Enter a valid web address.');
@@ -1064,6 +1092,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
         pageLabel: badgeLabel.toUpperCase(),
         fileName: '',
         externalUrl: url,
+        ...(input.topic ? { topic: input.topic } : {}),
       };
       sharedEditsRef.current += 1;
       const { data, error } = await supabase
@@ -1498,6 +1527,9 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       uploadResource,
       shareLink,
       isAdmin,
+      study,
+      setGrade,
+      toggleTopic,
       reportContent,
       deleteResource,
       recordRecentFile,
@@ -1553,6 +1585,9 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       uploadResource,
       shareLink,
       isAdmin,
+      study,
+      setGrade,
+      toggleTopic,
       reportContent,
       deleteResource,
       recordRecentFile,

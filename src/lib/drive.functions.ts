@@ -13,6 +13,7 @@ import {
   isPdfFile,
   mimeFor,
 } from './drive-files';
+import { MAX_TOPIC } from './syllabus';
 
 /** Longest side of a preview, in pixels: sharp enough to read notes on a phone. */
 const PREVIEW_SIDE = 1200;
@@ -22,6 +23,7 @@ const fields = z.object({
   category: z.enum(['notes', 'pyq', 'slides', 'books', 'misc']),
   title: z.string().trim().max(200),
   uploaderName: z.string().trim().max(100),
+  topic: z.string().trim().max(MAX_TOPIC).optional(),
 });
 
 const BADGES = {
@@ -100,6 +102,7 @@ export const finishUpload = createServerFn({ method: 'POST' })
       pageLabel: info.name.split('.').pop()!.toUpperCase(),
       fileName: info.name,
       driveFileId,
+      ...(data.topic ? { topic: data.topic } : {}),
     };
     const { data: row, error } = await context.supabase
       .from('shared_resources')
@@ -166,6 +169,7 @@ export const finishImageSetUpload = createServerFn({ method: 'POST' })
       fileName: first.fileName,
       driveFileId: first.driveFileId,
       images,
+      ...(data.topic ? { topic: data.topic } : {}),
     };
     const { data: row, error } = await context.supabase
       .from('shared_resources')

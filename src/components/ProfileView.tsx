@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { ConfirmDialog } from './ConfirmDialog';
 import { AppShell } from './AppShell';
+import { CgpaCalculator } from './CgpaCalculator';
 import { EnrolledSubjects } from './EnrolledSubjects';
 import { PushSetting } from './PushSetting';
 import { ReportsPanel } from './ReportsPanel';
@@ -11,6 +12,7 @@ import { useScholar } from './ScholarProvider';
 import { Switch } from './ui/switch';
 import { WeeklyScheduleEditor } from './WeeklyScheduleEditor';
 import { SEMESTERS } from '@/lib/semester';
+import { coursesForSemester, hasSemesterSubjects } from '@/lib/curriculum';
 
 /** Each topic above the preferences sits in its own card. */
 const card = 'rounded border border-light-outline-variant bg-light-surface-container-lowest p-4 sm:p-5';
@@ -25,10 +27,19 @@ export function ProfileView() {
     signOut,
     semester,
     updateSemester,
+    courses,
+    setCourses,
     isAdmin,
   } = useScholar();
 
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+
+  // The semester just picked, while asking whether to load its subjects.
+  const [offered, setOffered] = useState<number | null>(null);
+  const chooseSemester = (next: number) => {
+    void updateSemester(next);
+    if (!hasSemesterSubjects(next, courses)) setOffered(next);
+  };
 
   const handleSignOut = async () => {
     setConfirmingSignOut(false);
@@ -70,6 +81,21 @@ export function ProfileView() {
       )}
       </AnimatePresence>
 
+      <AnimatePresence>
+        {offered && (
+          <ConfirmDialog
+            title={`Load Semester ${offered} subjects?`}
+            message="They replace your enrolled subjects. Attendance marks you already made are kept."
+            confirmLabel="Load"
+            onConfirm={() => {
+              setCourses(coursesForSemester(offered, courses));
+              setOffered(null);
+            }}
+            onCancel={() => setOffered(null)}
+          />
+        )}
+      </AnimatePresence>
+
       {/* Profile Content */}
       <div className="w-full flex flex-col gap-6">
         <section
@@ -98,7 +124,7 @@ export function ProfileView() {
               <span className="font-title text-title-md text-light-on-surface">Semester</span>
               <select
                 value={semester ?? ''}
-                onChange={(e) => void updateSemester(Number(e.target.value))}
+                onChange={(e) => chooseSemester(Number(e.target.value))}
                 className="rounded border border-light-outline-variant bg-light-surface px-3 py-2 text-body-md text-light-on-surface"
               >
                 <option value="" disabled>
@@ -121,6 +147,10 @@ export function ProfileView() {
 
           <div className={card}>
             <EnrolledSubjects />
+          </div>
+
+          <div className={card}>
+            <CgpaCalculator />
           </div>
 
           <div className={card}>
