@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 
+import { PersistentShell } from "@/components/AppShell";
 import { AppSkeleton } from "@/components/AppSkeleton";
 import { DownloadToast } from "@/components/DownloadToast";
 import { OfflineSupport } from "@/components/OfflineSupport";
@@ -33,7 +34,9 @@ function AuthenticatedLayout() {
 
   if (workspaceStatus === "ready") return (
     <>
-      <Outlet />
+      <PersistentShell>
+        <Outlet />
+      </PersistentShell>
       <DownloadToast />
       <Haptics />
       <ReminderAction />

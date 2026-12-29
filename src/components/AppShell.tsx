@@ -18,7 +18,8 @@ import {
   Search,
   UserRound,
 } from 'lucide-react';
-import { useMemo, useEffect } from 'react';
+import { createContext, useContext, useLayoutEffect, useMemo, useEffect, useRef } from 'react';
+import { useRouterState } from '@tanstack/react-router';
 import { useScholar } from './ScholarProvider';
 import { useUnread } from '@/lib/unread';
 import { useSidebarCollapsed } from '@/lib/sidebar';
@@ -42,13 +43,46 @@ interface AppShellProps {
   showSidebarWidgets?: boolean;
 }
 
-export function AppShell({
+/** True inside the shell that stays on screen, so a page's own AppShell adds nothing. */
+const InShell = createContext(false);
+
+export function AppShell(props: AppShellProps) {
+  return useContext(InShell) ? <>{props.children}</> : <Shell {...props} />;
+}
+
+const NAV_BY_PATH: Record<string, ActiveNav> = {
+  '/': 'dashboard',
+  '/subject-notes': 'subject-notes',
+  '/notice-board': 'notice-board',
+  '/calendar': 'calendar',
+  '/syllabus': 'syllabus',
+  '/profile': 'profile',
+};
+
+/** One set of navigation bars for every page: only the content inside them changes. */
+export function PersistentShell({ children }: { children: React.ReactNode }) {
+  // The address changes as soon as a link is tapped, so the highlight moves straight away.
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  return (
+    <Shell activeNav={NAV_BY_PATH[path] ?? 'dashboard'} showSidebarWidgets={path !== '/profile'}>
+      <InShell.Provider value={true}>{children}</InShell.Provider>
+    </Shell>
+  );
+}
+
+function Shell({
   activeNav,
   children,
   showSidebarWidgets = true,
 }: AppShellProps) {
   const navigate = useNavigate();
   const still = useReducedMotion();
+  // A short fade of the content alone. It never blocks a tap on the bars.
+  const contentRef = useRef<HTMLElement>(null);
+  const shownPath = useRouterState({ select: (s) => s.resolvedLocation?.pathname });
+  useLayoutEffect(() => {
+    if (!still) contentRef.current?.animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
+  }, [shownPath, still]);
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
   const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
   const {
@@ -399,16 +433,9 @@ export function AppShell({
           </div>
       </aside>
 
-      {/* Main Content Area with subtle route transition */}
-      {/* Fades only: sliding the page down would overflow it and flash the scrollbar. */}
-      <motion.main
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.18 }}
-        className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-28 sm:pb-28 lg:pb-24 flex flex-col gap-6"
-      >
+      <main ref={contentRef} className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-28 sm:pb-28 lg:pb-24 flex flex-col gap-6">
         {children}
-      </motion.main>
+      </main>
 
       {/* Phone / tablet bottom tab bar */}
       <nav
