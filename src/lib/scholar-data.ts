@@ -134,6 +134,8 @@ export interface NoticeItem {
   postedBy: string;
   /** The student who posted it; only they can edit or delete it. Missing on starter notices. */
   authorId?: string;
+  /** ISO time it was posted, on shared notices. */
+  createdAt?: string;
   actionType: 'exam' | 'pin' | 'rsvp' | 'upload';
   /** YYYY-MM-DD; notices without a date can't be pinned. */
   calendarDate?: string;

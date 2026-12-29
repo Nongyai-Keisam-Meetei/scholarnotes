@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Check, CheckCircle2, Circle } from 'lucide-react';
+import { Check, CheckCircle2, Circle, Clock } from 'lucide-react';
 import { playFeedbackSound } from '@/lib/feedback-sound';
 
 interface AttendanceButtonProps {
@@ -8,10 +8,12 @@ interface AttendanceButtonProps {
   onToggle: () => void;
   /** When given, tapping "Attended" asks through this instead of unmarking at once. */
   onUnmarkRequest?: () => void;
+  /** Set while the class hasn't started: the time marking opens. */
+  opensAt?: string | undefined;
 }
 
 /** "Mark attended" button with a pop, a ripple and a soft sound when tapped. */
-export function AttendanceButton({ attended, onToggle, onUnmarkRequest }: AttendanceButtonProps) {
+export function AttendanceButton({ attended, onToggle, onUnmarkRequest, opensAt }: AttendanceButtonProps) {
   // Only animate after a tap, never for sessions already marked when the page opens.
   const [celebrate, setCelebrate] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -32,6 +34,21 @@ export function AttendanceButton({ attended, onToggle, onUnmarkRequest }: Attend
     setCelebrate(next);
     if (next) timerRef.current = setTimeout(() => setCelebrate(false), 700);
   };
+
+  if (opensAt && !attended) {
+    return (
+      <button
+        type="button"
+        disabled
+        aria-label={`Attendance opens at ${opensAt}`}
+        title={`Attendance opens at ${opensAt}`}
+        className="inline-flex items-center justify-center gap-1.5 w-11 h-11 sm:w-[8.5rem] sm:h-auto sm:px-2 sm:py-1.5 rounded-full sm:rounded-sm border border-dashed border-light-outline-variant font-label text-label-md text-light-on-surface-variant opacity-60 shrink-0 whitespace-nowrap cursor-not-allowed"
+      >
+        <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span className="hidden sm:inline">Not yet</span>
+      </button>
+    );
+  }
 
   return (
     <motion.button

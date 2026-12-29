@@ -15,3 +15,11 @@ export function nextSession(sessions: ScheduleSession[], now: Date) {
     .sort((a, b) => a.time.localeCompare(b.time))[0];
   return session ? { session, ongoing: session.time <= time } : null;
 }
+
+/** Whether a class has begun, so attendance can be marked. Timetable ids start with their date. */
+export function hasStarted(sessionId: string, start: string, now: Date): boolean {
+  const today = dateKey(now);
+  const day = sessionId.includes('|') ? sessionId.slice(0, 10) : today;
+  if (day !== today) return day < today;
+  return start <= `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}

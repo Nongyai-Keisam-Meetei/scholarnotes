@@ -424,3 +424,17 @@ img {
 .calendar-regular * {
   font-weight: 400 !important;
 }
+
+/* Page changes: a short dissolve, old into new, so the screen never blanks and nothing moves. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 100ms;
+  animation-timing-function: ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}

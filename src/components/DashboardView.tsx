@@ -10,6 +10,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { NotificationBell } from './NotificationBell';
 import { AppShell } from './AppShell';
 import { AttendanceButton } from './AttendanceButton';
 import { AttendanceChart } from './AttendanceChart';
@@ -23,7 +24,8 @@ import {
   triggerFileDownload,
   ScheduleSession,
 } from '@/lib/scholar-data';
-import { nextSession } from '@/lib/next-class';
+import { hasStarted, nextSession } from '@/lib/next-class';
+import { formatTime } from '@/lib/dates';
 import { mergeBreaks } from '@/lib/merge-breaks';
 import { playFeedbackSound } from '@/lib/feedback-sound';
 import { useLongPress } from '@/lib/use-long-press';
@@ -182,6 +184,8 @@ export function DashboardView() {
         </button>
 
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {/* Phones have the bell in the top bar. */}
+          <NotificationBell className="max-lg:hidden w-10 h-10" />
           <Link
             to="/subject-notes"
             aria-label="Browse library"
@@ -334,6 +338,7 @@ export function DashboardView() {
                   ) : (
                     <AttendanceButton
                       attended={session.attended}
+                      opensAt={hasStarted(session.id, session.time, now) ? undefined : formatTime(session.time)}
                       onToggle={() => toggleAttendance(session.id)}
                       onUnmarkRequest={() => setAsking({ session, change: 'unmark' })}
                     />

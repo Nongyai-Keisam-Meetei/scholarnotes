@@ -60,14 +60,6 @@ export function ProfileView() {
           <h1 className="font-headline text-headline-lg text-light-on-surface min-w-0">
             Profile &amp; Preferences
           </h1>
-          <button
-            type="button"
-            onClick={() => setConfirmingSignOut(true)}
-            className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-light-error text-light-on-error hover:opacity-90 whitespace-nowrap"
-          >
-            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="font-label text-label-md">Sign out</span>
-          </button>
         </div>
       </header>
 
@@ -198,6 +190,15 @@ export function ProfileView() {
               />
             </label>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setConfirmingSignOut(true)}
+            className="mt-4 w-full sm:w-auto sm:self-start inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-light-error text-light-on-error hover:opacity-90"
+          >
+            <LogOut className="w-4 h-4" aria-hidden="true" />
+            <span className="font-label text-label-lg">Sign out</span>
+          </button>
         </section>
       </div>
     </AppShell>

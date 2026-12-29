@@ -1,3 +1,4 @@
+import { hasStarted } from '@/lib/next-class';
 import { INSTITUTE_EVENTS } from '@/lib/academic-calendar';
 import { clearSavedImages } from '@/lib/image-cache';
 import { isYouTubeUrl, safeUrl } from '@/lib/links';
@@ -66,7 +67,7 @@ import {
   sanitizeCourses,
   sessionsForDate,
 } from '@/lib/weekly-schedule';
-import { DEFAULT_REMINDER, parseReminder, upcomingReminders } from '@/lib/class-reminders';
+import { DEFAULT_REMINDER, parseReminder, upcomingReminders, type Reminder } from '@/lib/class-reminders';
 import { EMPTY_STUDY, sanitizeStudy, type StudyRecord } from '@/lib/study';
 import { overallFraction, putWithProgress, type UploadProgress } from '@/lib/upload-progress';
 
@@ -111,6 +112,8 @@ interface ScholarContextValue {
   markSession: (sessionId: string, mark: 'attended' | 'not-held') => void;
   /** True once what is on screen has been checked against the account. */
   synced: boolean;
+  /** Class reminders that came due in the last day, for the notification history. */
+  pastReminders: Reminder[];
   /** Marks today's class as not having happened, or undoes that. */
   toggleClassNotHeld: (sessionId: string) => void;
   addResource: (input: {
@@ -673,7 +676,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     for (;;) {
       const { data, error } = await supabase
         .from('shared_notices')
-        .select('id, author_id, item')
+        .select('id, author_id, item, created_at')
         .order('created_at', { ascending: false })
         .order('id')
         .range(from, from + 499);
@@ -682,7 +685,12 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       for (const row of data) {
         if (isRecord(row.item) && typeof row.item['title'] === 'string') {
           // The author comes from the table, not the JSON, so it can't be faked.
-          rows.push({ ...(row.item as unknown as NoticeItem), id: row.id, authorId: row.author_id });
+          rows.push({
+            ...(row.item as unknown as NoticeItem),
+            id: row.id,
+            authorId: row.author_id,
+            createdAt: row.created_at,
+          });
         }
       }
       from += data.length;
@@ -738,6 +746,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
             ...(row['item'] as unknown as NoticeItem),
             id: row['id'],
             ...(typeof row['author_id'] === 'string' ? { authorId: row['author_id'] } : {}),
+            ...(typeof row['created_at'] === 'string' ? { createdAt: row['created_at'] } : {}),
           } as NoticeItem)
         : null;
 
@@ -873,6 +882,10 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       const timetableSession = todaySchedule.find((s) => s.id === sessionId);
       if (timetableSession && sessionId.includes('|')) {
         const next = !attendanceLog[sessionId];
+        if (next && !hasStarted(sessionId, timetableSession.time, new Date())) {
+          showToast(`You can mark ${timetableSession.subjectCode} once it starts`);
+          return;
+        }
         setAttendanceLog((prev) => {
           const copy = { ...prev };
           if (next) copy[sessionId] = true;
@@ -934,6 +947,14 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     (sessionId: string, mark: 'attended' | 'not-held') => {
       const match = /^\d{4}-\d{2}-\d{2}\|.{1,40}$/.test(sessionId);
       if (!match) return;
+      // A reminder sent ahead of a class can't mark it attended before it begins.
+      if (mark === 'attended') {
+        const start = weeklyClasses.find((c) => c.id === sessionId.slice(11))?.start;
+        if (!start || !hasStarted(sessionId, start, new Date())) {
+          showToast('You can mark attendance once the class starts');
+          return;
+        }
+      }
       const set = (on: boolean) => (prev: Record<string, boolean>) => {
         const copy = { ...prev };
         if (on) copy[sessionId] = true;
@@ -944,8 +965,15 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       setNotHeldLog(set(mark === 'not-held'));
       showToast(mark === 'attended' ? 'Attendance recorded' : "Marked as class didn't happen");
     },
-    [showToast]
+    [weeklyClasses, showToast]
   );
+
+  const pastReminders = useMemo(() => {
+    const since = new Date(now.getTime() - 86_400_000);
+    return upcomingReminders(
+      preferences.classReminder, weeklyClasses, courses, attendanceLog, notHeldLog, since
+    ).filter((r) => Date.parse(r.send_at) <= now.getTime());
+  }, [now, preferences.classReminder, weeklyClasses, courses, attendanceLog, notHeldLog]);
 
   // Keep the server's queue of class reminders in step with the timetable, marks and setting.
   const sentRemindersRef = useRef('');
@@ -1580,6 +1608,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       toggleAttendance,
       markSession,
       synced: userId !== null && syncedFor === userId,
+      pastReminders,
       toggleClassNotHeld,
       addResource,
       uploadResource,
@@ -1639,6 +1668,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       toggleAttendance,
       markSession,
       syncedFor,
+      pastReminders,
       toggleClassNotHeld,
       addResource,
       uploadResource,

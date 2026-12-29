@@ -1,3 +1,4 @@
+import { NotificationBell } from './NotificationBell';
 import { Logo } from './Logo';
 import { FilledTabIcon } from './FilledTabIcon';
 import { dateKey, eventDate, eventEnd, formatShortDate } from '@/lib/dates';
@@ -172,6 +173,7 @@ export function AppShell({
           >
             <Search className="w-4 h-4" aria-hidden="true" />
           </button>
+          <NotificationBell />
         </div>
       </header>
 
@@ -440,12 +442,7 @@ export function AppShell({
                       : 'text-light-on-surface-variant'
                   }`}
                 >
-                  <motion.span
-                    className="relative flex items-center justify-center w-12 h-7"
-                    initial={false}
-                    animate={{ scale: isActive ? 1.08 : 1, y: isActive ? -1 : 0 }}
-                    transition={{ type: 'spring', stiffness: 420, damping: 26 }}
-                  >
+                  <span className="relative flex items-center justify-center w-12 h-7">
                     <span className="relative flex">
                       <motion.span
                         className="flex"
@@ -473,7 +470,7 @@ export function AppShell({
                         {unread[tab.key]! > 99 ? '99+' : unread[tab.key]}
                       </span>
                     )}
-                  </motion.span>
+                  </span>
                   <span className="font-label text-label-sm truncate max-w-full px-1">
                     {tab.label}
                   </span>
