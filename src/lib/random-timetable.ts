@@ -8,15 +8,16 @@ const SLOTS = [
   ['11:00', '12:00'],
   ['14:00', '15:00'],
   ['15:00', '16:00'],
+  ['16:00', '17:00'],
 ] as const;
 /** Semester II entries that aren't theory papers: the workshop and the activity credit. */
-const NOT_THEORY = new Set(['ME1201', 'IC1291']);
+const NOT_THEORY = new Set(['ME1201']);
 /** The same every weekday; neither is an enrolled subject, so no attendance is counted. */
 const BREAKS = [
   ['12:00', '13:00', 'Lunch break'],
   ['13:00', '14:00', 'Library'],
 ] as const;
-const PER_DAY = 3;
+const PER_DAY = 6;
 
 function shuffled<T>(items: readonly T[], random: () => number): T[] {
   const out = [...items];

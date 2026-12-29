@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { ConfirmDialog } from './ConfirmDialog';
 import { AppShell } from './AppShell';
+import { ReminderSetting } from './ReminderSetting';
 import { Dropdown } from './Dropdown';
 import { EnrolledSubjects } from './EnrolledSubjects';
 import { PushSetting } from './PushSetting';
@@ -162,6 +163,7 @@ export function ProfileView() {
               Workspace preferences
             </h3>
             <PushSetting />
+            <ReminderSetting />
             <label className="flex items-center justify-between gap-4 p-3 rounded border border-light-outline-variant bg-light-surface cursor-pointer hover:bg-light-surface-container-low transition-colors">
               <div>
                 <div className="font-label text-label-lg text-light-on-surface">

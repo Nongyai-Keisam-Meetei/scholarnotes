@@ -34,9 +34,6 @@ export function AppSkeleton() {
       </header>
 
       <div className="flex-1 min-w-0 flex flex-col gap-6 p-4 sm:p-6 lg:p-8">
-        <p className="font-body text-body-md text-light-on-surface-variant">
-          Loading your workspace…
-        </p>
         <div className={`h-9 w-2/3 max-w-sm ${block}`} />
         <div className="grid gap-4 sm:grid-cols-3">
           {[0, 1, 2].map((i) => (

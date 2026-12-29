@@ -54,17 +54,21 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
 
-  // Pages: the network first so updates arrive, the saved copy when there is none.
+  // Pages: a saved copy opens at once and is renewed in the background; without one, the network.
   if (request.mode === 'navigate' && url.origin === self.location.origin) {
+    const fresh = fetch(request).then((response) => {
+      if (response.ok && !response.redirected && PAGES.includes(url.pathname)) {
+        event.waitUntil(save(url.pathname, response.clone()));
+      }
+      return response;
+    });
+    event.waitUntil(fresh.catch(() => {}));
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok && !response.redirected && PAGES.includes(url.pathname)) {
-            event.waitUntil(save(url.pathname, response.clone()));
-          }
-          return response;
-        })
-        .catch(async () => (await caches.match(url.pathname)) || (await caches.match('/')) || Response.error())
+      (async () => {
+        const saved = PAGES.includes(url.pathname) && (await caches.match(url.pathname));
+        if (saved) return saved;
+        return fresh.catch(async () => (await caches.match('/')) || Response.error());
+      })()
     );
     return;
   }
@@ -112,7 +116,14 @@ self.addEventListener('push', (event) => {
       body: data.body || '',
       icon: '/icon-192.png',
       tag: data.tag,
-      data: { url: data.url || '/' },
+      data: { url: data.url || '/', session: data.session },
+      // Only a class reminder has buttons. Browsers without them still show the notification.
+      actions: data.session
+        ? [
+            { action: 'attended', title: 'Attended' },
+            { action: 'not-held', title: 'Class didn’t happen' },
+          ]
+        : [],
     })
   );
 });
@@ -120,6 +131,12 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const url = new URL(event.notification.data?.url || '/', self.location.origin);
+  const session = event.notification.data?.session;
+  // The app applies the button that was pressed once it has the student's data.
+  if (event.action && session) {
+    url.searchParams.set('mark', event.action);
+    url.searchParams.set('session', session);
+  }
   // Only ever open pages of this site.
   if (url.origin !== self.location.origin) return;
   event.waitUntil(

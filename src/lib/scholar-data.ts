@@ -1,3 +1,4 @@
+import type { ReminderSetting } from './class-reminders';
 import type { ThemeName } from './theme';
 /** A course code from the weekly timetable, such as "CH1101". */
 export type SubjectCode = string;
@@ -175,6 +176,7 @@ export interface ChecklistItem {
 }
 
 export interface UserPreferences {
+  classReminder: ReminderSetting;
   attendanceAlerts: boolean;
   uploadNotifications: boolean;
   theme: ThemeName;

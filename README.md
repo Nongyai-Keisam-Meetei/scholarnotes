@@ -19,3 +19,22 @@
    `x-webhook-secret: <your WEBHOOK_SECRET>`.
 6. Each student turns on "Push notifications on this device" on their Profile page. On iPhone and iPad,
    they first add the site to the home screen and open it from there.
+
+### Class attendance reminders
+
+1. Run `supabase/migrations/20261229000000_class_reminders.sql` in the SQL editor (once).
+2. Deploy the function again: `npx supabase functions deploy push --no-verify-jwt`.
+3. Have the database call it every minute, with your own project reference and secret:
+
+   ```sql
+   create extension if not exists pg_cron;
+   create extension if not exists pg_net;
+   select cron.schedule('class-reminders', '* * * * *', $$
+     select net.http_post(
+       url := 'https://<project-ref>.supabase.co/functions/v1/push',
+       headers := jsonb_build_object('Content-Type', 'application/json', 'x-webhook-secret', '<WEBHOOK_SECRET>'),
+       body := '{"type":"REMIND"}'::jsonb
+     );
+   $$);
+   ```
+

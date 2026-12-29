@@ -66,6 +66,7 @@ import {
   sanitizeCourses,
   sessionsForDate,
 } from '@/lib/weekly-schedule';
+import { DEFAULT_REMINDER, parseReminder, upcomingReminders } from '@/lib/class-reminders';
 import { EMPTY_STUDY, sanitizeStudy, type StudyRecord } from '@/lib/study';
 import { overallFraction, putWithProgress, type UploadProgress } from '@/lib/upload-progress';
 
@@ -106,6 +107,10 @@ interface ScholarContextValue {
 
   // Actions
   toggleAttendance: (sessionId: string) => void;
+  /** Sets one class of any day as attended, or as not having happened. */
+  markSession: (sessionId: string, mark: 'attended' | 'not-held') => void;
+  /** True once what is on screen has been checked against the account. */
+  synced: boolean;
   /** Marks today's class as not having happened, or undoes that. */
   toggleClassNotHeld: (sessionId: string) => void;
   addResource: (input: {
@@ -197,6 +202,7 @@ interface NoticeFlags {
 const ScholarContext = createContext<ScholarContextValue | null>(null);
 
 const DEFAULT_PREFERENCES: UserPreferences = {
+  classReminder: DEFAULT_REMINDER,
   attendanceAlerts: true,
   uploadNotifications: true,
   theme: 'light',
@@ -261,6 +267,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
   // Whose shared notes and notices have arrived from the server.
   const [sharedLoadedFor, setSharedLoadedFor] = useState<string | null>(null);
   const [study, setStudy] = useState<StudyRecord>(EMPTY_STUDY);
+  const [syncedFor, setSyncedFor] = useState<string | null>(null);
   const toggleTopic = useCallback((key: string) => {
     setStudy((prev) => {
       const topicsDone = { ...prev.topicsDone };
@@ -351,13 +358,16 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       setSemester(parseSemester(next?.user_metadata?.['semester']));
       setAuthReady(true);
     };
+    const known = storedUser();
+    if (known) apply(known);
     supabase.auth.getSession().then(({ data }) => {
-      if (active) apply(data.session?.user ?? null);
+      // A renewal that failed for lack of signal keeps the saved sign-in; a rejected one removes it.
+      if (active) apply(data.session?.user ?? storedUser());
     });
     const { data: listener } = supabase.auth.onAuthStateChange(
       (event, session) => {
         if (!active) return;
-        apply(session?.user ?? null);
+        apply(event === 'SIGNED_OUT' ? null : (session?.user ?? storedUser()));
         if (
           event === 'SIGNED_IN' ||
           event === 'SIGNED_OUT' ||
@@ -381,7 +391,7 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       loadedForRef.current = null;
       setWorkspaceStatus('loading');
     }
-    const reset = () => {
+    const reset = (keepShared: boolean) => {
       setProfileName('');
       setSchedule(INITIAL_SCHEDULE);
       setWeeklyClassesState([]);
@@ -389,9 +399,9 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       setAttendanceLog({});
       setNotHeldLog({});
       setAttendanceStartState(dateKey(new Date()));
-      if (!refreshing) setSharedResources(readSnapshot<ResourceItem[]>('notes', userId) ?? []);
+      if (!keepShared) setSharedResources(readSnapshot<ResourceItem[]>('notes', userId) ?? []);
       setRecentFiles(INITIAL_RECENT_FILES);
-      if (!refreshing) setSharedNotices(readSnapshot<NoticeItem[]>('notices', userId) ?? []);
+      if (!keepShared) setSharedNotices(readSnapshot<NoticeItem[]>('notices', userId) ?? []);
       setNoticeFlags({});
       setStudy(EMPTY_STUDY);
       setCalendarEvents(INITIAL_CALENDAR_EVENTS);
@@ -399,37 +409,22 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       setPreferences(DEFAULT_PREFERENCES);
     };
     if (!userId) {
-      reset();
+      reset(false);
+      setSyncedFor(null);
       return;
     }
     let cancelled = false;
-    void (async () => {
-      const result = await supabase
-        .from('profiles')
-        .select('display_name, preferences, workspace, updated_at')
-        .eq('id', userId)
-        .maybeSingle();
-      if (cancelled) return;
-      // Without a connection, fall back to the copy saved on this device.
-      const data =
-        result.data ??
-        (result.error && !refreshing
-          ? readSnapshot<NonNullable<typeof result.data>>('profile', userId)
-          : null);
-      if (result.data) saveSnapshot('profile', userId, result.data);
-      if (!data) {
-        // Never mark as loaded here: saving now would overwrite the stored workspace.
-        if (!refreshing) setWorkspaceStatus('error');
-        return;
-      }
+    type Profile = { display_name: string; preferences: Json; workspace: Json; updated_at: string };
+    const show = (data: Profile, keepShared: boolean) => {
       generationRef.current += 1;
       versionRef.current = data.updated_at;
-      reset();
+      reset(keepShared);
       setProfileName(data.display_name);
       profileNameRef.current = data.display_name;
       const prefs = data.preferences;
       if (isRecord(prefs)) {
         setPreferences({
+          classReminder: parseReminder(prefs['classReminder']),
           attendanceAlerts:
             typeof prefs['attendanceAlerts'] === 'boolean'
               ? prefs['attendanceAlerts']
@@ -487,6 +482,37 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       // A start day that was just chosen must be saved now, or it would restart tomorrow.
       skipSaveRef.current = !startDefaulted;
       setWorkspaceStatus('ready');
+    };
+    // What this device saw last goes on screen straight away.
+    const cached = refreshing ? null : readSnapshot<Profile>('profile', userId);
+    if (cached) show(cached, false);
+    void (async () => {
+      const result = await supabase
+        .from('profiles')
+        .select('display_name, preferences, workspace, updated_at')
+        .eq('id', userId)
+        .maybeSingle();
+      if (cancelled) return;
+      const data = result.data;
+      if (!data) {
+        // Never mark as loaded here: saving now would overwrite the stored workspace.
+        if (!refreshing && !cached) setWorkspaceStatus('error');
+        return;
+      }
+      if (cached) {
+        await saveQueueRef.current;
+        if (cancelled) return;
+        // Unchanged, or saved from here since the request was made: the screen is already newest.
+        const unchanged = data.updated_at === versionRef.current || versionRef.current !== cached.updated_at;
+        if (!unchanged) {
+          saveSnapshot('profile', userId, data);
+          show(data, true);
+        }
+      } else {
+        saveSnapshot('profile', userId, data);
+        show(data, refreshing);
+      }
+      setSyncedFor(userId);
     })();
     return () => {
       cancelled = true;
@@ -903,6 +929,44 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
     },
     [todaySchedule, notHeldLog, showToast]
   );
+
+  const markSession = useCallback(
+    (sessionId: string, mark: 'attended' | 'not-held') => {
+      const match = /^\d{4}-\d{2}-\d{2}\|.{1,40}$/.test(sessionId);
+      if (!match) return;
+      const set = (on: boolean) => (prev: Record<string, boolean>) => {
+        const copy = { ...prev };
+        if (on) copy[sessionId] = true;
+        else delete copy[sessionId];
+        return copy;
+      };
+      setAttendanceLog(set(mark === 'attended'));
+      setNotHeldLog(set(mark === 'not-held'));
+      showToast(mark === 'attended' ? 'Attendance recorded' : "Marked as class didn't happen");
+    },
+    [showToast]
+  );
+
+  // Keep the server's queue of class reminders in step with the timetable, marks and setting.
+  const sentRemindersRef = useRef('');
+  useEffect(() => {
+    if (!userId || syncedFor !== userId) return;
+    const timer = setTimeout(() => {
+      const rows = upcomingReminders(
+        preferences.classReminder, weeklyClasses, courses, attendanceLog, notHeldLog, new Date()
+      );
+      const signature = `${userId}:${JSON.stringify(rows)}`;
+      if (signature === sentRemindersRef.current) return;
+      // The function is newer than the generated Supabase types.
+      void (supabase.rpc as unknown as (name: string, args: object) => PromiseLike<{ error: unknown }>)
+        .call(supabase, 'set_class_reminders', { p_rows: rows })
+        .then(({ error }) => {
+          if (error) console.error(error);
+          else sentRemindersRef.current = signature;
+        });
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [userId, syncedFor, preferences.classReminder, weeklyClasses, courses, attendanceLog, notHeldLog, todayKey]);
 
   const addResource = useCallback(
     (input: {
@@ -1514,6 +1578,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       checklist,
       preferences,
       toggleAttendance,
+      markSession,
+      synced: userId !== null && syncedFor === userId,
       toggleClassNotHeld,
       addResource,
       uploadResource,
@@ -1571,6 +1637,8 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
       checklist,
       preferences,
       toggleAttendance,
+      markSession,
+      syncedFor,
       toggleClassNotHeld,
       addResource,
       uploadResource,

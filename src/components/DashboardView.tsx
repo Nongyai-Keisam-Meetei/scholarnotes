@@ -24,12 +24,24 @@ import {
   ScheduleSession,
 } from '@/lib/scholar-data';
 import { nextSession } from '@/lib/next-class';
+import { mergeBreaks } from '@/lib/merge-breaks';
 import { playFeedbackSound } from '@/lib/feedback-sound';
 import { useLongPress } from '@/lib/use-long-press';
 import { codesIn, normalizeCode, MIN_ATTENDANCE } from '@/lib/weekly-schedule';
 import { downloadSharedZip, getSharedFile, isImageSet, openInDrive } from '@/lib/drive-client';
 import { isImageFile, isPdfFile } from '@/lib/drive-files';
 import { openedLabel, resolveRecent } from '@/lib/recent-files';
+
+/** A phone card's start and end time, without AM or PM: the class day is unambiguous. */
+function PhoneTime({ range, className = '' }: { range: string; className?: string }) {
+  const [start, end] = range.replace(/ [AP]M/g, '').split(' – ');
+  return (
+    <span className={`sm:hidden flex flex-col font-body text-body-sm tabular-nums whitespace-nowrap ${className}`}>
+      <span className="text-light-on-surface">{start}</span>
+      <span className="text-light-on-surface-variant opacity-60">{end}</span>
+    </span>
+  );
+}
 
 export function DashboardView() {
   const {
@@ -58,6 +70,7 @@ export function DashboardView() {
     return () => clearInterval(timer);
   }, []);
   const upcoming = nextSession(schedule, now);
+  const daySchedule = mergeBreaks(schedule);
   const longPress = useLongPress();
   // The change waiting for a yes.
   const [asking, setAsking] = useState<{ session: ScheduleSession; change: 'unmark' | 'noClass' | 'undo' } | null>(
@@ -230,17 +243,15 @@ export function DashboardView() {
                 )}
               </p>
             )}
-            {schedule.map((session) => {
+            {daySchedule.map((session) => {
               // A break keeps its place in the day, quietly, with nothing to mark.
               if (session.isBreak) {
                 return (
                   <div
                     key={session.id}
-                    className="py-2.5 px-2 -mx-2 grid grid-cols-[4rem_minmax(0,1fr)] sm:grid-cols-1 items-center gap-x-3 font-body text-body-sm text-light-on-surface-variant opacity-60"
+                    className="py-2.5 px-2 -mx-2 grid grid-cols-[3rem_minmax(0,1fr)] sm:grid-cols-1 items-center gap-x-3 font-body text-body-sm text-light-on-surface-variant opacity-60"
                   >
-                    <span className="sm:hidden font-mono text-label-sm tabular-nums whitespace-nowrap">
-                      {session.timeRange.split(' – ')[0]}
-                    </span>
+                    <PhoneTime range={session.timeRange} />
                     <span className="min-w-0 truncate">
                       <span className="hidden sm:inline font-mono text-label-sm tabular-nums">{session.timeRange} · </span>
                       {session.subjectCode} · {codesIn(session.subjectCode).length ? 'Not enrolled' : 'Break'}
@@ -261,20 +272,12 @@ export function DashboardView() {
                     ? () => setAsking({ session, change: session.notHeld ? 'undo' : 'noClass' })
                     : null
                 )}
-                className={`py-3 px-2 -mx-2 grid grid-cols-[4rem_minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 pointer-coarse:select-none [-webkit-touch-callout:none] ${
+                className={`py-3 px-2 -mx-2 grid grid-cols-[3rem_minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 pointer-coarse:select-none [-webkit-touch-callout:none] ${
                   isNext ? 'rounded bg-light-secondary-container/40 ring-1 ring-inset ring-light-secondary' : ''
                 }`}
               >
                 {/* Phones: the times get their own column, so they line up down the list. */}
-                <div
-                  className={`sm:hidden flex flex-col font-mono text-label-sm tabular-nums whitespace-nowrap ${done ? 'opacity-50' : ''}`}
-                >
-                  {session.timeRange.split(' – ').map((time, i) => (
-                    <span key={i} className={i ? 'text-light-on-surface-variant' : 'text-light-on-surface'}>
-                      {time}
-                    </span>
-                  ))}
-                </div>
+                <PhoneTime range={session.timeRange} className={done ? 'opacity-50' : ''} />
 
                 <div className={`flex flex-col gap-0.5 min-w-0 ${done ? 'opacity-50' : ''}`}>
                   <div className="hidden sm:flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">

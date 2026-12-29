@@ -4,6 +4,7 @@ import { AppSkeleton } from "@/components/AppSkeleton";
 import { DownloadToast } from "@/components/DownloadToast";
 import { OfflineSupport } from "@/components/OfflineSupport";
 import { Haptics } from "@/components/Haptics";
+import { ReminderAction } from "@/components/ReminderAction";
 import { useScholar } from "@/components/ScholarProvider";
 import { supabase } from "@/integrations/supabase/client";
 import { isOffline, storedUser } from "@/lib/offline";
@@ -15,6 +16,9 @@ export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async () => {
     // Runs on every page change, so read the saved session instead of asking the server
     // (getUser) each time. Data stays protected by the database's row-level security.
+    // A device that is signed in opens at once: renewing an old session needs the network, and
+    // the auth listener sends the student to sign in if that fails.
+    if (storedUser()) return;
     const { data } = await supabase.auth.getSession();
     // Offline, an expired session can't be renewed, so the saved sign-in is accepted
     // for viewing what is already on the device.
@@ -32,6 +36,7 @@ function AuthenticatedLayout() {
       <Outlet />
       <DownloadToast />
       <Haptics />
+      <ReminderAction />
       <OfflineSupport />
     </>
   );

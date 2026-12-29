@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearch } from '@tanstack/react-router';
-import { BookOpen } from 'lucide-react';
+import { ArrowLeft, BookOpen } from 'lucide-react';
 import { AppShell } from './AppShell';
 import { Dropdown } from './Dropdown';
 import { EmptyState } from './EmptyState';
@@ -12,7 +12,7 @@ import { normalizeCode } from '@/lib/weekly-schedule';
 
 const card = 'rounded border border-light-outline-variant bg-light-surface-container-lowest p-4 sm:p-5';
 const heading = 'font-headline text-title-md text-light-on-surface';
-const enter = 'animate-in fade-in-0 slide-in-from-bottom-3 duration-500 fill-mode-backwards motion-reduce:animate-none';
+const enter = 'animate-in fade-in-0 slide-in-from-bottom-2 duration-200 fill-mode-backwards motion-reduce:animate-none';
 
 /** A topic's description as separate points, split at semicolons and sentence ends. */
 const points = (detail: string) =>
@@ -48,6 +48,15 @@ export function SyllabusView() {
 
   return (
     <AppShell activeNav="syllabus">
+      <Link
+        to="/subject-notes"
+        search={{ subject: code }}
+        className="self-start inline-flex items-center gap-1.5 rounded border border-light-outline-variant px-3 py-2 font-label text-label-lg text-light-on-surface hover:bg-light-surface-container-low"
+      >
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+        Back to notes
+      </Link>
+
       <header className={`${enter} flex flex-col gap-1 border-b border-light-outline-variant pb-6`}>
         <p className="font-mono text-label-sm text-light-on-surface-variant uppercase tracking-wider">
           B.Tech CSE · 2024 curriculum
@@ -55,7 +64,7 @@ export function SyllabusView() {
         <h1 className="font-headline text-headline-lg text-light-on-surface">Syllabus</h1>
       </header>
 
-      <div className={`${enter} delay-75`}>
+      <div className={`${enter} delay-[30ms]`}>
       <Dropdown
         label="Subject"
         value={code}
@@ -72,7 +81,7 @@ export function SyllabusView() {
           body={`${name} has no detailed syllabus in the curriculum document.`}
         />
       ) : (
-        <div key={code} className={`${enter} delay-150 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start`}>
+        <div key={code} className={`${enter} delay-[60ms] grid grid-cols-1 lg:grid-cols-12 gap-4 items-start`}>
           <section aria-label="Topics" className={`${card} lg:col-span-8 flex flex-col gap-2`}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className={heading}>{name}</h2>
