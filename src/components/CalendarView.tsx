@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   CalendarClock,
   CalendarPlus,
+  Info,
   ChevronLeft,
   ChevronRight,
   FileWarning,
@@ -14,6 +15,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { AppShell } from './AppShell';
 import { ConfirmDialog } from './ConfirmDialog';
 import { classesInWeek } from '@/lib/weekly-schedule';
@@ -311,6 +313,21 @@ export function CalendarView() {
                   </motion.span>
                 </AnimatePresence>
               </h2>
+              <Popover>
+                <PopoverTrigger
+                  aria-label="What the colours mean"
+                  className="inline-flex h-10 w-8 shrink-0 items-center justify-center rounded text-light-on-surface-variant opacity-70 transition-opacity hover:opacity-100 data-[state=open]:opacity-100 sm:h-8"
+                >
+                  <Info className="h-4 w-4" aria-hidden="true" />
+                </PopoverTrigger>
+                <PopoverContent align="end" className="flex w-40 flex-col gap-2 border-light-outline-variant bg-light-surface-container-lowest p-3">
+                  {[['bg-dot-deadline', 'Deadline'], ['bg-dot-exam', 'Exam'], ['bg-dot-activity', 'Activity'], ['bg-dot-holiday', 'Holiday']].map(([dot, name]) => (
+                    <span key={name} className="inline-flex items-center gap-2 font-mono text-label-sm text-light-on-surface-variant">
+                      <span className={`h-2 w-2 rounded-full ${dot}`} /> {name}
+                    </span>
+                  ))}
+                </PopoverContent>
+              </Popover>
               <div className="flex shrink-0 items-center gap-1 sm:gap-2">
                 {[
                   { label: <ChevronLeft className="w-[18px] h-[18px]" aria-hidden="true" />, aria: 'Previous month', onClick: () => shiftMonth(-1) },
@@ -332,22 +349,8 @@ export function CalendarView() {
                 ))}
               </div>
             </div>
-            <div className="flex items-center gap-3 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 font-mono text-label-sm text-light-on-surface-variant">
-                <span className="w-2 h-2 rounded-full bg-dot-deadline" />{' '}
-                Deadline
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-mono text-label-sm text-light-on-surface-variant">
-                <span className="w-2 h-2 rounded-full bg-dot-exam" /> Exam
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-mono text-label-sm text-light-on-surface-variant">
-                <span className="w-2 h-2 rounded-full bg-dot-activity" /> Activity
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-mono text-label-sm text-light-on-surface-variant">
-                <span className="w-2 h-2 rounded-full bg-dot-holiday" /> Holiday
-              </span>
-            </div>
           </div>
+
 
           {/* 7-Day Grid */}
           <div className="border-t border-l border-light-outline-variant rounded-sm">
