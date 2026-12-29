@@ -3,23 +3,29 @@ import type { Course, WeeklyClass } from './scholar-data';
 import { sessionsForDate } from './weekly-schedule';
 
 export interface ReminderSetting {
+  /** Ask about attendance after a class that hasn't been marked. */
   on: boolean;
+  /** Also remind before a class starts. */
+  before: boolean;
+  /** How long before the start. */
   minutes: number;
-  /** Before the class starts, or after it ends. */
-  when: 'before' | 'after';
 }
 
 export const REMINDER_MINUTES = [5, 10, 15, 30, 60];
-export const DEFAULT_REMINDER: ReminderSetting = { on: false, minutes: 5, when: 'after' };
+/** How long after a class ends the attendance question is asked. */
+export const ATTENDANCE_DELAY_MINUTES = 20;
+export const DEFAULT_REMINDER: ReminderSetting = { on: false, before: false, minutes: 10 };
 const DAYS_AHEAD = 30;
 
 export function parseReminder(value: unknown): ReminderSetting {
   if (typeof value !== 'object' || value === null) return DEFAULT_REMINDER;
-  const { on, minutes, when } = value as Record<string, unknown>;
+  const { on, before, minutes, when } = value as Record<string, unknown>;
+  // The earlier single setting was either "before" or "after" a class.
+  const oldBefore = before === undefined && when === 'before';
   return {
-    on: on === true,
+    on: on === true && !oldBefore,
+    before: before === true || (oldBefore && on === true),
     minutes: typeof minutes === 'number' && REMINDER_MINUTES.includes(minutes) ? minutes : DEFAULT_REMINDER.minutes,
-    when: when === 'before' ? 'before' : 'after',
   };
 }
 
@@ -43,25 +49,31 @@ export function upcomingReminders(
   notHeld: Record<string, boolean>,
   now: Date
 ): Reminder[] {
-  if (!setting.on) return [];
+  if (!setting.on && !setting.before) return [];
   const reminders: Reminder[] = [];
   for (let offset = 0; offset < DAYS_AHEAD; offset++) {
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
     for (const session of sessionsForDate(classes, courses, day, attendance, notHeld)) {
       if (session.isBreak || session.attended || session.notHeld) continue;
-      const before = setting.when === 'before';
-      const [hour = 0, minute = 0] = (before ? session.time : (session.end ?? session.time)).split(':').map(Number);
-      const at = parseKey(dateKey(day));
-      at.setHours(hour, minute + (before ? -setting.minutes : setting.minutes), 0, 0);
-      if (at <= now) continue;
-      reminders.push({
-        session_id: session.id,
-        send_at: at.toISOString(),
-        title: before
-          ? `${session.subjectCode} starts in ${setting.minutes} min`
-          : `Did you attend ${session.subjectCode}?`,
-        body: `${session.title} · ${session.timeRange}`,
-      });
+      const add = (id: string, clock: string, shift: number, title: string) => {
+        const [hour = 0, minute = 0] = clock.split(':').map(Number);
+        const at = parseKey(dateKey(day));
+        at.setHours(hour, minute + shift, 0, 0);
+        if (at <= now) return;
+        reminders.push({
+          session_id: id,
+          send_at: at.toISOString(),
+          title,
+          body: `${session.subjectCode} · ${session.title} · ${session.timeRange}`,
+        });
+      };
+      if (setting.before) {
+        // The suffix tells the service worker not to offer the attendance buttons.
+        add(`${session.id}|before`, session.time, -setting.minutes, `${session.subjectCode} starts in ${setting.minutes} min`);
+      }
+      if (setting.on) {
+        add(session.id, session.end ?? session.time, ATTENDANCE_DELAY_MINUTES, 'Forgot to mark attendance?');
+      }
     }
   }
   return reminders;

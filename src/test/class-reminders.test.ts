@@ -6,23 +6,26 @@ const classes = [{ id: 'a', day: 0, start: '09:00', end: '10:00', title: 'CS2301
 const courses = [{ code: 'CS2301', name: 'Data Structures', faculty: '' }];
 // A Monday in term, before the class.
 const now = new Date(2027, 0, 11, 8, 0);
-const setting = { on: true, minutes: 10, when: 'after' as const };
+const setting = { on: true, before: false, minutes: 10 };
 
 describe('class reminders', () => {
-  it('is timed from the end or the start of the class', () => {
+  it('asks about attendance 20 minutes after class, and reminds before it', () => {
     const [after] = upcomingReminders(setting, classes, courses, {}, {}, now);
-    expect(new Date(after!.send_at)).toEqual(new Date(2027, 0, 11, 10, 10));
-    const [before] = upcomingReminders({ ...setting, when: 'before' }, classes, courses, {}, {}, now);
+    expect(after!.title).toBe('Forgot to mark attendance?');
+    expect(new Date(after!.send_at)).toEqual(new Date(2027, 0, 11, 10, 20));
+    const [before] = upcomingReminders({ ...setting, on: false, before: true }, classes, courses, {}, {}, now);
+    expect(before!.session_id).toBe('2027-01-11|a|before');
     expect(new Date(before!.send_at)).toEqual(new Date(2027, 0, 11, 8, 50));
   });
 
-  it('skips marked classes and sends nothing when off', () => {
+  it('skips marked classes and sends nothing when both are off', () => {
     const [first] = upcomingReminders(setting, classes, courses, { '2027-01-11|a': true }, {}, now);
     expect(first!.session_id).toBe('2027-01-18|a');
     expect(upcomingReminders({ ...setting, on: false }, classes, courses, {}, {}, now)).toEqual([]);
   });
 
-  it('reads a damaged setting as off', () => {
+  it('keeps an earlier "before" choice, and reads a damaged setting as off', () => {
+    expect(parseReminder({ on: true, minutes: 15, when: 'before' })).toEqual({ on: false, before: true, minutes: 15 });
     expect(parseReminder('yes').on).toBe(false);
   });
 });

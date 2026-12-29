@@ -118,7 +118,7 @@ self.addEventListener('push', (event) => {
       tag: data.tag,
       data: { url: data.url || '/', session: data.session },
       // Only a class reminder has buttons. Browsers without them still show the notification.
-      actions: data.session
+      actions: data.session && !data.session.endsWith('|before')
         ? [
             { action: 'attended', title: 'Attended' },
             { action: 'not-held', title: 'Class didn’t happen' },
