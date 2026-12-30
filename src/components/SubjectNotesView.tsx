@@ -15,6 +15,7 @@ import {
   FolderOpen,
   BookOpen,
   SearchX,
+  Pin,
 } from 'lucide-react';
 import { AppShell } from './AppShell';
 import { useOpenItem } from '@/lib/use-open-item';
@@ -37,6 +38,7 @@ import { EmptyState } from './EmptyState';
 import { RenameNoteModal } from './RenameNoteModal';
 import { LazyUploadModal } from './LazyUploadModal';
 import { Dropdown } from './Dropdown';
+import { openSavedPdf, savePdf, useSavedPdfs } from '@/lib/saved-pdfs';
 import { ResourceItem, SubjectCode, triggerFileDownload } from '@/lib/scholar-data';
 import {
   DATE_FILTER_OPTIONS,
@@ -51,9 +53,9 @@ import {
 } from '@/lib/library-filters';
 
 
-// Card actions: they lift on hover, press down on click and show a keyboard focus ring.
+// Card actions: they gain a shadow on hover, press down on click and show a keyboard focus ring.
 const actionBase =
-  'group/action relative z-10 inline-flex items-center justify-center gap-1.5 rounded border font-label text-label-md whitespace-nowrap cursor-pointer select-none transition-[color,background-color,border-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-sm active:translate-y-0 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary/40 motion-reduce:transition-none motion-reduce:transform-none';
+  'group/action relative z-10 inline-flex items-center justify-center gap-1.5 rounded border font-label text-label-md whitespace-nowrap cursor-pointer select-none transition-[color,background-color,border-color,box-shadow,transform] duration-150 hover:shadow-sm active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary/40 motion-reduce:transition-none motion-reduce:transform-none';
 const actionText = `${actionBase} px-3 py-1`;
 const actionIcon = `${actionBase} w-8 h-8 shrink-0`;
 const actionQuiet =
@@ -68,6 +70,8 @@ export function SubjectNotesView() {
   const search = useSearch({ from: '/_authenticated/subject-notes' });
   const {
     subjects,
+    preferences,
+    updatePreferences,
     resources,
     deleteResource,
     renameResource,
@@ -235,6 +239,10 @@ export function SubjectNotesView() {
     }
   };
 
+  const savedPdfs = useSavedPdfs();
+  const isSaved = (item: ResourceItem) =>
+    isPdfFile(item.fileName) && !!item.driveFileId && savedPdfs.has(item.driveFileId);
+
   const handleZip = (item: ResourceItem) => {
     downloadSharedZip(item).catch((error) => {
       console.error(error);
@@ -245,6 +253,16 @@ export function SubjectNotesView() {
   const handleDownload = (item: ResourceItem) => {
     recordRecentFile(item);
     if (isImageSet(item)) return handleZip(item);
+    if (item.driveFileId && isPdfFile(item.fileName)) {
+      const done = isSaved(item)
+        ? openSavedPdf(item.driveFileId, showToast)
+        : savePdf(item, showToast);
+      done.catch((error) => {
+        console.error(error);
+        showToast("Couldn't get that file. Please try again.");
+      });
+      return;
+    }
     if (item.driveFileId) return handleFile(item, 'download');
     const parts = [
       item.title,
@@ -295,7 +313,7 @@ export function SubjectNotesView() {
       <Link
         to="/syllabus"
         search={activeSubject === 'all' ? {} : { subject: activeSubject }}
-        className="self-start inline-flex items-center gap-2 py-1 font-label text-label-lg sm:py-0 sm:text-label-md text-light-secondary hover:underline"
+        className="lg:hidden self-start inline-flex items-center gap-2 py-1 font-label text-label-lg sm:py-0 sm:text-label-md text-light-secondary hover:underline"
       >
         <BookOpen className="w-5 h-5 sm:w-4 sm:h-4" aria-hidden="true" />
         {activeSubject === 'all' ? 'Syllabus' : `${activeSubject} syllabus`}
@@ -439,9 +457,11 @@ export function SubjectNotesView() {
           </button>
           {subjects.map((sub) => {
             const isActive = sub.code === activeSubject;
+            const pinned = !preferences.unpinnedSubjects.includes(sub.code);
+            const pinLabel = `${pinned ? 'Unpin' : 'Pin'} ${sub.code} ${pinned ? 'from' : 'to'} the side nav`;
             return (
+              <div key={sub.code} className="relative flex shrink-0">
               <button
-                key={sub.code}
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => {
@@ -449,7 +469,7 @@ export function SubjectNotesView() {
                   setActiveCategory('all');
                   setQuery('');
                 }}
-                className={`shrink-0 text-left pl-2 pr-3 py-2 rounded border flex items-center gap-2.5 transition-colors duration-100 ${
+                className={`text-left pl-2 pr-3 lg:pr-10 py-2 rounded border flex items-center gap-2.5 transition-colors duration-100 ${
                   isActive
                     ? 'bg-light-secondary-container border-light-secondary'
                     : 'bg-light-surface-container-lowest border-light-outline-variant hover:bg-light-surface-container-low'
@@ -477,6 +497,25 @@ export function SubjectNotesView() {
                   </span>
                 </span>
               </button>
+              <button
+                type="button"
+                aria-label={pinLabel}
+                title={pinLabel}
+                aria-pressed={pinned}
+                onClick={() =>
+                  updatePreferences({
+                    unpinnedSubjects: pinned
+                      ? [...preferences.unpinnedSubjects, sub.code]
+                      : preferences.unpinnedSubjects.filter((code) => code !== sub.code),
+                  })
+                }
+                className={`hidden lg:inline-flex absolute right-1.5 top-1.5 items-center justify-center w-7 h-7 rounded hover:bg-light-surface-container ${
+                  pinned ? 'text-light-secondary' : 'text-light-on-surface-variant'
+                }`}
+              >
+                <Pin className={`w-3.5 h-3.5 ${pinned ? 'fill-current' : ''}`} aria-hidden="true" />
+              </button>
+              </div>
             );
           })}
         </div>
@@ -595,12 +634,14 @@ export function SubjectNotesView() {
                             <button
                               type="button"
                               onClick={() => handleDownload(item)}
-                              aria-label={`${isImageSet(item) ? 'Download zip of' : 'Download'} ${item.title}`}
-                              title={isImageSet(item) ? 'Download zip' : 'Download'}
-                              className={`${actionIcon} border-light-outline-variant text-success hover:border-success hover:bg-success/10`}
+                              aria-label={`${isImageSet(item) ? 'Download zip of' : isSaved(item) ? 'Open saved copy of' : 'Download'} ${item.title}`}
+                              title={isImageSet(item) ? 'Download zip' : isSaved(item) ? 'Open saved PDF' : 'Download'}
+                              className={`${actionIcon} ${isPdfFile(item.fileName) ? 'max-lg:hidden' : ''} border-light-outline-variant text-success hover:border-success hover:bg-success/10`}
                             >
                               {isImageSet(item) ? (
                                 <FileArchive className="w-4 h-4" aria-hidden="true" />
+                              ) : isSaved(item) ? (
+                                <FolderOpen className="w-4 h-4" aria-hidden="true" />
                               ) : (
                                 <Download className="w-4 h-4" aria-hidden="true" />
                               )}
@@ -761,11 +802,13 @@ export function SubjectNotesView() {
                 <button
                   type="button"
                   onClick={() => handleDownload(previewItem)}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-secondary text-light-on-secondary hover:opacity-90 transition-opacity duration-100 whitespace-nowrap"
+                  className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-secondary text-light-on-secondary hover:opacity-90 transition-opacity duration-100 whitespace-nowrap ${
+                    isPdfFile(previewItem.fileName) ? 'max-lg:hidden' : ''
+                  }`}
                 >
                   <Download className="w-[18px] h-[18px]" aria-hidden="true" />
                   <span className="font-label text-label-lg">
-                    {isImageSet(previewItem) ? 'Download all (.zip)' : 'Download PDF'}
+                    {isImageSet(previewItem) ? 'Download all (.zip)' : isSaved(previewItem) ? 'Open saved PDF' : 'Download PDF'}
                   </span>
                 </button>
                 )}

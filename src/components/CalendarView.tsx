@@ -11,7 +11,6 @@ import {
   FileWarning,
   FlaskConical,
   GraduationCap,
-  Search,
   Trash2,
   X,
 } from 'lucide-react';
@@ -25,6 +24,16 @@ import { dateKey, daysOf, eventEnd, formatDayTitle, monthGrid, parseKey } from '
 import type { CalendarEvent } from '@/lib/scholar-data';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const ACTIVITY_TYPE_GROUPS = [
+  {
+    options: [
+      { value: 'deadline', label: 'Assignment Deadline' },
+      { value: 'activity', label: 'Campus Activity / Study Group' },
+      { value: 'exam', label: 'Exam Reminder' },
+    ],
+  },
+];
 
 /** One scheduled item of a day, with a delete button for events the person added themselves. */
 function EventRow({ ev, onDelete }: { ev: CalendarEvent; onDelete: (ev: CalendarEvent) => void }) {
@@ -56,7 +65,6 @@ export function CalendarView() {
     addCalendarActivity,
     deleteCalendarEvent,
     toggleChecklistItem,
-    openSearch,
     displayName,
     weeklyClasses, courses,
   } = useScholar();
@@ -152,6 +160,14 @@ export function CalendarView() {
     setModalOpen(false);
   };
 
+  // The desktop form in the day breakdown always adds to the selected day.
+  const handleAddToSelectedDay = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activityTitle.trim()) return;
+    addCalendarActivity({ type: activityType, title: activityTitle.trim(), date: selectedDay });
+    setActivityTitle('');
+  };
+
   // Which summary tile is showing its name; it hides again on its own.
   const [tip, setTip] = useState<string | null>(null);
   useEffect(() => {
@@ -164,8 +180,9 @@ export function CalendarView() {
     <AppShell activeNav="calendar">
       {/* `contents` keeps the page layout; the class sets everything here in regular weight. */}
       <div className="calendar-regular contents">
-      {/* Page Header & Unified Search */}
-      <header className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-light-outline-variant pb-6">
+      <h1 className="sr-only max-lg:hidden">Calendar</h1>
+      {/* Page header for phones and tablets; desktop starts with the summary cards */}
+      <header className="lg:hidden flex flex-col gap-4 border-b border-light-outline-variant pb-6">
         <div className="flex flex-col gap-1 shrink-0">
           <div className="flex items-center justify-between gap-3">
             <h1 className="font-headline text-headline-lg text-light-on-surface">Calendar</h1>
@@ -183,26 +200,6 @@ export function CalendarView() {
           </div>
         </div>
 
-        {/* Unified Search Bar (Ctrl + K) */}
-        <button
-          type="button"
-          onClick={openSearch}
-          aria-label="Search everything (Ctrl + K)"
-          className="hidden lg:flex flex-1 max-w-md w-full items-center justify-between gap-3 px-3.5 py-2.5 rounded bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-secondary text-left transition-[color,border-color,box-shadow,transform] duration-150 group hover:shadow-sm focus-visible:border-light-secondary focus-visible:shadow-sm active:scale-[0.985] motion-reduce:transition-none motion-reduce:transform-none"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Search
-              className="w-[18px] h-[18px] text-light-secondary shrink-0 transition-transform duration-150 group-hover:scale-110 group-active:scale-90 motion-reduce:transform-none"
-              aria-hidden="true"
-            />
-            <span className="font-body text-body-md text-light-on-surface-variant truncate">
-              Search notes, subjects, notices, calendar...
-            </span>
-          </div>
-          <kbd className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant font-mono text-label-sm text-light-on-surface-variant group-hover:text-light-secondary whitespace-nowrap">
-            Ctrl + K
-          </kbd>
-        </button>
       </header>
 
       {/* Per-User Summary Strip: small squares on phones */}
@@ -492,6 +489,36 @@ export function CalendarView() {
             </div>
           )}
 
+          <form
+            onSubmit={handleAddToSelectedDay}
+            aria-label={`Add activity on ${selectedDayTitle}`}
+            className="hidden lg:flex flex-col gap-3 p-3 rounded border border-light-outline-variant bg-light-surface"
+          >
+            <h3 className="font-label text-label-md text-light-on-surface">Add activity</h3>
+            <Dropdown
+              label="Type"
+              value={activityType}
+              onChange={(next) => setActivityType(next as 'deadline' | 'activity' | 'exam')}
+              groups={ACTIVITY_TYPE_GROUPS}
+            />
+            <input
+              type="text"
+              required
+              aria-label="Title"
+              value={activityTitle}
+              onChange={(e) => setActivityTitle(e.target.value)}
+              placeholder="e.g., MA1101 Problem Set 6"
+              className="rounded border border-light-outline-variant bg-light-surface-container-lowest px-3 py-2 text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-secondary focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-secondary text-light-on-secondary hover:opacity-90"
+            >
+              <CalendarPlus className="w-[18px] h-[18px]" aria-hidden="true" />
+              <span className="font-label text-label-lg">Save to calendar</span>
+            </button>
+          </form>
+
           <div className="flex flex-col gap-3">
             <h3 className="font-label text-label-md text-light-on-surface">
               Activities &amp; deadlines checklist
@@ -630,15 +657,7 @@ export function CalendarView() {
                   label="Type"
                   value={activityType}
                   onChange={(next) => setActivityType(next as 'deadline' | 'activity' | 'exam')}
-                  groups={[
-                    {
-                      options: [
-                        { value: 'deadline', label: 'Assignment Deadline' },
-                        { value: 'activity', label: 'Campus Activity / Study Group' },
-                        { value: 'exam', label: 'Exam Reminder' },
-                      ],
-                    },
-                  ]}
+                  groups={ACTIVITY_TYPE_GROUPS}
                 />
               </div>
               <label className="flex flex-col gap-1">

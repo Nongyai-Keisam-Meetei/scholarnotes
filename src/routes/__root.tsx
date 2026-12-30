@@ -9,10 +9,13 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { ScholarProvider } from "../components/ScholarProvider";
 import appCss from "../styles.css?url";
+
+import SplashScreen from "../components/SplashScreen";
+
 
 function NotFoundComponent() {
   return (
@@ -128,14 +131,41 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+const MIN_SPLASH_DURATION = 1200;
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
+  const [showSplash, setShowSplash] = useState(true);
+  const [appReady, setAppReady] = useState(false);
+  const [animationFinished, setAnimationFinished] =
+    useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setAnimationFinished(true);
+    }, MIN_SPLASH_DURATION);
+
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    // Wait for essential app initialization here.
+    // Replace this with your actual initialization condition.
+    setAppReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (appReady && animationFinished) {
+      setShowSplash(false);
+    }
+  }, [appReady, animationFinished]);
+
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <ScholarProvider>
         <Outlet />
+        {showSplash && <SplashScreen />}
       </ScholarProvider>
     </QueryClientProvider>
   );

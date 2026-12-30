@@ -10,6 +10,7 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap');
 
 /*
  * Design system definition.
@@ -436,5 +437,187 @@ img {
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation: none;
+  }
+}
+
+
+.scholar-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+
+  background-color: var(--color-light-surface);
+
+  /* Technical grid background */
+  background-image:
+    linear-gradient(
+      rgba(104, 126, 173, 0.09) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      rgba(104, 126, 173, 0.09) 1px,
+      transparent 1px
+    );
+  background-size: 32px 32px;
+
+  animation: splash-appear 0.5s ease both;
+}
+
+/* Soft central glow */
+.scholar-splash::before {
+  content: "";
+  position: absolute;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  background: rgba(126, 148, 195, 0.12);
+  filter: blur(90px);
+  pointer-events: none;
+}
+
+.splash-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.splash-logo {
+  width: 88px;
+  height: 88px;
+  display: grid;
+  place-items: center;
+  background: #252a38;
+  border-radius: 24px;
+  margin-bottom: 12px;
+
+  box-shadow:
+    0 12px 35px rgba(37, 42, 56, 0.18),
+    0 0 30px rgba(104, 126, 173, 0.12);
+
+  animation: logo-float 3s ease-in-out infinite;
+}
+
+.splash-logo svg {
+  width: 62px;
+  height: 62px;
+  overflow: visible;
+}
+
+.book-page {
+  fill: #dce9f5;
+  stroke: #dce9f5;
+  stroke-width: 1.5;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.book-page.left {
+  animation: book-open-left 1.2s ease-in-out infinite alternate;
+}
+
+.book-page.right {
+  fill: #9db9d9;
+  stroke: #9db9d9;
+  animation: book-open-right 1.2s ease-in-out infinite alternate;
+}
+
+.splash-title {
+  font-family: "Poppins", sans-serif;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -1.4px;
+  color: #252a38;
+
+  animation: splash-rise 0.8s 0.3s both;
+}
+
+.splash-tagline {
+  font-family: "Poppins", sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  color: #777b85;
+  animation: splash-rise 0.8s 0.5s both;
+}
+
+.splash-loader {
+  width: 145px;
+  height: 3px;
+  margin-top: 24px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(104, 126, 173, 0.15);
+}
+
+.splash-loader-fill {
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: #687ead;
+  animation: splash-progress 1.5s ease-in-out infinite;
+}
+
+.splash-caption {
+  margin-top: 5px;
+  font-family: "Poppins", sans-serif;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  color: #777b85;
+  animation: splash-rise 0.8s 0.7s both;
+}
+
+/* Animations */
+
+@keyframes logo-float {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(-3deg);
+  }
+}
+
+@keyframes book-open-left {
+  from { transform: rotateY(-15deg); }
+  to { transform: rotateY(8deg); }
+}
+
+@keyframes book-open-right {
+  from { transform: rotateY(15deg); }
+  to { transform: rotateY(-8deg); }
+}
+
+@keyframes splash-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes splash-progress {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(360%); }
+}
+
+@keyframes splash-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scholar-splash *,
+  .scholar-splash::before {
+    animation: none !important;
   }
 }

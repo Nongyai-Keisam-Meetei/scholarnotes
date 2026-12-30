@@ -209,6 +209,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   attendanceAlerts: true,
   uploadNotifications: true,
   theme: 'light',
+  unpinnedSubjects: [],
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -437,6 +438,9 @@ export function ScholarProvider({ children }: { children: React.ReactNode }) {
               ? prefs['uploadNotifications']
               : DEFAULT_PREFERENCES.uploadNotifications,
           theme: parseTheme(prefs['theme']),
+          unpinnedSubjects: Array.isArray(prefs['unpinnedSubjects'])
+            ? prefs['unpinnedSubjects'].filter((code): code is string => typeof code === 'string')
+            : [],
         });
       }
       const ws = data.workspace;

@@ -3,7 +3,6 @@ import { Logo } from './Logo';
 import { FilledTabIcon } from './FilledTabIcon';
 import { dateKey, eventDate, eventEnd, formatShortDate } from '@/lib/dates';
 import { Link } from '@tanstack/react-router';
-import { useNavigate } from '@tanstack/react-router';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   BookOpen,
@@ -11,7 +10,6 @@ import {
   ChevronRight,
   FolderOpen,
   LayoutDashboard,
-  LogOut,
   Megaphone,
   PanelLeftClose,
   PanelLeftOpen,
@@ -75,7 +73,6 @@ function Shell({
   children,
   showSidebarWidgets = true,
 }: AppShellProps) {
-  const navigate = useNavigate();
   const still = useReducedMotion();
   // A short fade of the content alone. It never blocks a tap on the bars.
   const contentRef = useRef<HTMLElement>(null);
@@ -88,15 +85,15 @@ function Shell({
   const {
     subjects,
     getSubjectFileCount,
-    signOut,
     displayName,
     initials,
     userEmail,
     openSearch,
     semester,
+    preferences,
   } = useScholar();
 
-  const pinnedSubjects = subjects.filter((s) => s.pinned);
+  const pinnedSubjects = subjects.filter((s) => !preferences.unpinnedSubjects.includes(s.code));
 
   const { userId, sharedLoaded, resources, notices } = useScholar();
   // Other people's items; your own uploads and posts are never "new" to you.
@@ -111,11 +108,6 @@ function Shell({
   const unread: Partial<Record<ActiveNav, number>> = {
     'subject-notes': useUnread(userId, 'notes', noteIds, activeNav === 'subject-notes'),
     'notice-board': useUnread(userId, 'notices', noticeIds, activeNav === 'notice-board'),
-  };
-
-  const handleSignOut = async () => {
-    await signOut();
-    navigate({ to: '/auth', replace: true });
   };
 
   const navItems: {
@@ -305,6 +297,11 @@ function Shell({
                   </Link>
                 </div>
                 <div className="flex flex-col gap-1">
+                  {subjects.length > 0 && pinnedSubjects.length === 0 && (
+                    <p className="px-2.5 font-body text-body-sm text-light-on-surface-variant">
+                      No pinned subjects. Pin them on Subject Notes.
+                    </p>
+                  )}
                   {pinnedSubjects.map((sub) => (
                     <Link
                       key={sub.code}
@@ -362,17 +359,6 @@ function Shell({
                 >
                   {initials}
                 </Link>
-                {activeNav !== 'profile' && (
-                  <button
-                    type="button"
-                    onClick={handleSignOut}
-                    aria-label="Sign out"
-                    title="Sign out"
-                    className="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
-                  >
-                    <LogOut className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                )}
               </div>
             ) : activeNav === 'profile' ? (
               <Link
@@ -419,15 +405,6 @@ function Shell({
                     </div>
                   </div>
                 </Link>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  aria-label="Sign out"
-                  title="Sign out"
-                  className="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container transition-colors duration-100 shrink-0"
-                >
-                  <LogOut className="w-4 h-4" aria-hidden="true" />
-                </button>
               </div>
             )}
           </div>

@@ -182,6 +182,8 @@ export interface UserPreferences {
   attendanceAlerts: boolean;
   uploadNotifications: boolean;
   theme: ThemeName;
+  /** Subject codes left out of the side nav. Every other subject is pinned. */
+  unpinnedSubjects: string[];
 }
 
 export const INITIAL_SCHEDULE: ScheduleSession[] = [];

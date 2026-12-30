@@ -30,6 +30,7 @@ import { mergeBreaks } from '@/lib/merge-breaks';
 import { playFeedbackSound } from '@/lib/feedback-sound';
 import { useLongPress } from '@/lib/use-long-press';
 import { codesIn, normalizeCode, MIN_ATTENDANCE } from '@/lib/weekly-schedule';
+import { openSavedPdf, savePdf, useSavedPdfs } from '@/lib/saved-pdfs';
 import { downloadSharedZip, getSharedFile, isImageSet, openInDrive } from '@/lib/drive-client';
 import { isImageFile, isPdfFile } from '@/lib/drive-files';
 import { openedLabel, resolveRecent } from '@/lib/recent-files';
@@ -126,6 +127,8 @@ export function DashboardView() {
     }
   };
 
+  const savedPdfs = useSavedPdfs();
+
   const handleDownload = (file: RecentFile) => {
     const item = resolveRecent(file, resources);
     if (item) recordRecentFile(item);
@@ -134,8 +137,15 @@ export function DashboardView() {
         console.error(error);
         showToast("Couldn't build the zip. Some images may have been deleted.");
       });
+    } else if (item?.driveFileId && isPdfFile(item.fileName)) {
+      const done = savedPdfs.has(item.driveFileId)
+        ? openSavedPdf(item.driveFileId, showToast)
+        : savePdf(item, showToast);
+      done.catch((error) => {
+        console.error(error);
+        showToast("Couldn't get that file. Please try again.");
+      });
     } else if (item?.driveFileId) {
-      if (isPdfFile(item.fileName)) showToast(`Downloading ${item.fileName}...`);
       getSharedFile(item, 'download').catch((error) => {
         console.error(error);
         showToast("Couldn't get that file. It may have been deleted.");
@@ -427,10 +437,15 @@ export function DashboardView() {
                   {!item.externalUrl && <button
                     type="button"
                     onClick={() => handleDownload(file)}
-                    aria-label={`Download ${item.title}`}
-                    className="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container transition-colors"
+                    aria-label={`${savedPdfs.has(item.driveFileId ?? '') ? 'Open saved copy of' : 'Download'} ${item.title}`}
+                    title={savedPdfs.has(item.driveFileId ?? '') ? 'Open saved PDF' : 'Download'}
+                    className={`${isPdfFile(item.fileName) ? 'max-lg:hidden' : ''} inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container transition-colors`}
                   >
-                    <Download className="w-4 h-4" aria-hidden="true" />
+                    {savedPdfs.has(item.driveFileId ?? '') ? (
+                      <FolderOpen className="w-4 h-4" aria-hidden="true" />
+                    ) : (
+                      <Download className="w-4 h-4" aria-hidden="true" />
+                    )}
                   </button>}
                 </div>
               </div>
@@ -547,9 +562,13 @@ export function DashboardView() {
                     handleDownload(previewFile);
                     setPreviewFile(null);
                   }}
-                  className="px-4 py-2 rounded bg-light-secondary text-light-on-secondary text-label-lg font-label hover:opacity-90"
+                  className={`px-4 py-2 rounded bg-light-secondary text-light-on-secondary text-label-lg font-label hover:opacity-90 ${
+                    isPdfFile(previewFile.fileName) ? 'max-lg:hidden' : ''
+                  }`}
                 >
-                  Download PDF
+                  {savedPdfs.has(resolveRecent(previewFile, resources)?.driveFileId ?? '')
+                    ? 'Open saved PDF'
+                    : 'Download PDF'}
                 </button>
               </div>
             </div>
