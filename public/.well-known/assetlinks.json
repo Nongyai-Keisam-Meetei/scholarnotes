@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.scholarnotes.twa",
+        "sha256_cert_fingerprints": ["5E:C9:1E:BA:C3:43:BB:61:96:BB:9E:49:B0:63:E2:80:53:AA:8F:52:36:90:BD:DF:EC:8B:C7:87:D6:9D:B7:08"]
+      }
+    }]
