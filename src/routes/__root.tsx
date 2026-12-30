@@ -164,6 +164,12 @@ function Splash() {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
+  // Registered for visitors too: install and packaging tools only see the signed-out site.
+  useEffect(() => {
+    if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.register("/sw.js").catch(console.error);
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <ScholarProvider>
