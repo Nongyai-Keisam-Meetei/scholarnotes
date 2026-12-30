@@ -614,3 +614,15 @@ img {
     animation: none !important;
   }
 }
+
+/* Splash text and logo on the dark theme */
+html.dark .splash-title {
+  color: var(--color-light-on-surface);
+}
+html.dark .splash-tagline,
+html.dark .splash-caption {
+  color: var(--color-light-on-surface-variant);
+}
+html.dark .splash-logo {
+  background: var(--color-light-surface-container-high);
+}
