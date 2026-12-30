@@ -463,8 +463,6 @@ img {
       transparent 1px
     );
   background-size: 32px 32px;
-
-  animation: splash-appear 0.5s ease both;
 }
 
 /* Soft central glow */
@@ -608,11 +606,6 @@ img {
 @keyframes splash-progress {
   from { transform: translateX(-110%); }
   to { transform: translateX(360%); }
-}
-
-@keyframes splash-appear {
-  from { opacity: 0; }
-  to { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

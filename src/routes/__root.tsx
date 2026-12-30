@@ -5,13 +5,14 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { ScholarProvider } from "../components/ScholarProvider";
+import { ScholarProvider, useScholar } from "../components/ScholarProvider";
 import appCss from "../styles.css?url";
 
 import SplashScreen from "../components/SplashScreen";
@@ -132,40 +133,43 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 const MIN_SPLASH_DURATION = 1200;
+/** A stalled network shouldn't trap anyone on the splash: the page's own loading state takes over. */
+const MAX_SPLASH_DURATION = 8000;
+
+/** Stays up until there is something real to show, so no other loading screen appears after it. */
+function Splash() {
+  const { workspaceStatus } = useScholar();
+  const needsWorkspace = useRouterState({
+    select: (state) => state.matches.some((match) => match.routeId.startsWith("/_authenticated")),
+  });
+  const [elapsed, setElapsed] = useState(0);
+  const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    const timers = [MIN_SPLASH_DURATION, MAX_SPLASH_DURATION].map((ms) =>
+      window.setTimeout(() => setElapsed(ms), ms),
+    );
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, []);
+
+  const ready = !needsWorkspace || workspaceStatus !== "loading";
+  useEffect(() => {
+    // Once gone it stays gone, even if the workspace reloads after a later sign-in.
+    if (elapsed >= MAX_SPLASH_DURATION || (elapsed >= MIN_SPLASH_DURATION && ready)) setDone(true);
+  }, [elapsed, ready]);
+
+  return done ? null : <SplashScreen />;
+}
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
-  const [showSplash, setShowSplash] = useState(true);
-  const [appReady, setAppReady] = useState(false);
-  const [animationFinished, setAnimationFinished] =
-    useState(false);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setAnimationFinished(true);
-    }, MIN_SPLASH_DURATION);
-
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    // Wait for essential app initialization here.
-    // Replace this with your actual initialization condition.
-    setAppReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (appReady && animationFinished) {
-      setShowSplash(false);
-    }
-  }, [appReady, animationFinished]);
-
   return (
     <QueryClientProvider client={queryClient}>
       <ScholarProvider>
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
-        {showSplash && <SplashScreen />}
+        <Splash />
       </ScholarProvider>
     </QueryClientProvider>
   );
